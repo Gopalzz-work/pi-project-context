@@ -56,7 +56,7 @@ test('search opens a masked tool result and Back preserves the filter without ch
     expect(next.input.length - request.input.length).toBe(2);
     expect(JSON.stringify(next.input.at(-1)).includes('second')).toBe(true);
 
-    const detail = checkSearch(view.menus, `input[${index}]`, /result|output/i);
+    const detail = checkSearch(view.menus, `input[${index}]`, /\b(?:results?|outputs?)\b/i);
     expect(detail.includes(marker)).toBe(true);
     expect(detail.indexOf(end)).toBeGreaterThan(detail.indexOf(marker));
     expect(detail.includes('[redacted]')).toBe(true);

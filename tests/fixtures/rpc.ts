@@ -86,6 +86,10 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
     return { command, commands, menus, text: events.join('\n') };
   } finally {
     clearTimeout(timer);
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null) {
+      // Windows keeps the project directory open until the child exits.
+      child.kill();
+      await child.exited;
+    }
   }
 }
