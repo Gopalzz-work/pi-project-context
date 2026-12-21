@@ -30,6 +30,7 @@ const uiContext = {
   theme, getAllThemes: () => [], setStatus() {},
   notify(_message, type) { check(type !== 'error', 'command error'); },
   async select() { check(false, 'native list instead of overlay'); },
+  async input() { return 'messages'; },
   async custom(factory, options) {
     const step = pending.shift();
     if (!step) { check(false, 'unexpected dialog'); return; }
@@ -44,8 +45,10 @@ const uiContext = {
       const lines = raw.map(stripVTControlCharacters);
       check(lines.length <= rows && lines.every(line => line.length <= columns), 'screen bounds');
       const focus = lines.findIndex(line => line.startsWith('> '));
-      check(focus >= 0 && raw[focus] === theme.fg('accent', lines[focus]), 'theme and focus');
-      return { lines, text: lines.join('\n'), active: lines[focus]?.slice(2) };
+      // Pi can insert an ANSI reset and an ellipsis after the category name.
+      const accent = theme.fg('accent', '> ').split('> ')[0];
+      check(focus >= 0 && raw[focus].startsWith(accent + '> '), 'theme and focus');
+      return { lines, text: lines.join('\n'), active: lines[focus]?.slice(2).split(' · ')[0] };
     }
     function resize(columns, rows) {
       Object.assign(tui.terminal, { columns, rows });
@@ -86,7 +89,9 @@ function overview({ screen, resize, press, choose }) {
       const shares = lines.filter(line => /Messages|Tool declarations|Instructions|Unclassified/.test(line))
         .flatMap(line => line.match(/\d+(?:\.\d+)?(?=%)/g) ?? []).map(Number);
       check(shares.length >= 2 && shares.every((share, i) => !i || share <= shares[i - 1]), 'ranked categories');
-      choose('Messages');
+      check(/estimated 12\/100000 tokens · remaining 99988/.test(text), 'window after reply');
+      check(/\[[#.]{16}\] # used · \. free/.test(text), 'window bar');
+      choose('Sort');
       return;
     }
     check(/partial|omitted/i.test(text), 'oversized warning');
@@ -118,7 +123,16 @@ try {
   const dark = theme.fg('accent', 'focus');
   initTheme('light');
   check(dark !== theme.fg('accent', 'focus'), 'theme change');
-  await visit('small', overview, ({ screen, choose }) => {
+  await visit('small', overview, ({ screen, press }) => {
+    const categories = screen().lines.filter(line => line.includes('% of request estimate'))
+      .map(line => line.slice(2).split(' · ')[0]);
+    check(categories.length >= 2 && categories.every((name, i) => !i || name >= categories[i - 1]), 'alphabetical order');
+    press('/');
+  }, ({ screen, choose }) => {
+    const { text } = screen();
+    check(text.includes('Messages') && !text.includes('Resources'), 'search results');
+    choose('Messages');
+  }, ({ screen, choose }) => {
     check(screen().text.includes('Read only'), 'inspector');
     choose('Back');
   }, ({ screen, press }) => {
