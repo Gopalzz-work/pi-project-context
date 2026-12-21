@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { withHost } from '../fixtures/pi-host.ts';
 import { comparePrefix, instructions, type RequestSections } from '../fixtures/replay.ts';
@@ -73,17 +73,25 @@ test('native Pi and the extension replay the same history after inspection, reco
     compare(native, await run('extension', true));
 
     // Pi alone defines the exact advertisement. Never strip a skill block from the extension run.
-    const skill = 'trim-context';
+    const skill = 'project-trim';
+    const source = join(import.meta.dir, '../../.pi/skills');
+    const files = readdirSync(source, { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('SKILL.md'));
+    expect(files.length === 1 && files[0] === join(skill, 'SKILL.md')).toBe(true);
     const dir = join(host.agent, 'skills', skill);
     mkdirSync(dir, { recursive: true });
-    copyFileSync(join(import.meta.dir, '../../.pi/skills', skill, 'SKILL.md'), join(dir, 'SKILL.md'));
+    copyFileSync(join(source, skill, 'SKILL.md'), join(dir, 'SKILL.md'));
     const advertised = await run('native-skill', false);
     const expected = advertised.map((request, i) => {
       const original = native[i];
       if (!original) throw Error('Missing native request');
       expect(comparePrefix(original, request)?.section).toBe('instructions');
-      expect(JSON.stringify(instructions(request)).includes(skill)).toBe(true);
-      expect(JSON.stringify(instructions(request)).includes('/context trim')).toBe(false);
+      expect(JSON.stringify(original.input).includes(skill)).toBe(false);
+      const prompt = JSON.stringify(instructions(request));
+      expect(prompt.includes(skill)).toBe(true);
+      expect(prompt.includes('trim-context')).toBe(false);
+      expect(prompt.includes('# Project trim')).toBe(false);
+      expect(prompt.includes('/context trim')).toBe(false);
       // The pinned Responses adapter puts the system message at input[0].
       expect(instructions(request) === request.input[0]).toBe(true);
       return { ...original, input: [request.input[0], ...original.input.slice(1)] };
