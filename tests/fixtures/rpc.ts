@@ -20,6 +20,7 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
   });
   const timer = setTimeout(() => child.kill(), 75_000);
   const events: string[] = [];
+  const menus: { title: string; options: string[] }[] = [];
   const send = async (payload: object) => {
     child.stdin.write(`${JSON.stringify(payload)}\n`);
     await child.stdin.flush();
@@ -56,6 +57,7 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
           if (value === undefined) throw new Error('Unexpected dialog');
           const response = { type: 'extension_ui_response', id: event.id };
           if (event.method === 'select') {
+            menus.push({ title: event.title, options: event.options });
             if (typeof value !== 'string') throw new Error('Expected a menu selection');
             const option = event.options.find((o: string) => o.startsWith(value));
             if (!option) throw new Error(`Missing test option: ${value}`);
@@ -81,9 +83,13 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
     }
     expect(await child.exited).toBe(0);
     expect(answers.length).toBe(0);
-    return { command, commands, text: events.join('\n') };
+    return { command, commands, menus, text: events.join('\n') };
   } finally {
     clearTimeout(timer);
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null) {
+      // Windows keeps the project directory open until the child exits.
+      child.kill();
+      await child.exited;
+    }
   }
 }
