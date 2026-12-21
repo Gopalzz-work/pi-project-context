@@ -14,13 +14,14 @@ function isRequest(value: unknown): value is RequestSections {
     (!('prompt_cache_key' in value) || typeof value.prompt_cache_key === 'string');
 }
 
-function events(turn: number, calls: Invocation[]) {
+function events(turn: number, reply: Invocation[] | string) {
+  const calls = typeof reply === 'string' ? [] : reply;
   const output = calls.length ? calls.map(({ name, args }, index) => ({
     type: 'function_call', id: `fc_${turn}_${index}`, call_id: `call_${turn}_${index}`,
     status: 'completed', name, arguments: JSON.stringify(args),
   })) : [{
     type: 'message', id: `msg_${turn}`, role: 'assistant', status: 'completed',
-    content: [{ type: 'output_text', text: 'done', annotations: [] }],
+    content: [{ type: 'output_text', text: typeof reply === 'string' ? reply : 'done', annotations: [] }],
   }];
   const response = { id: `resp_${turn}`, model: 'probe', object: 'response' };
   return [
@@ -33,7 +34,7 @@ function events(turn: number, calls: Invocation[]) {
 
 export function provider() {
   const requests: RequestSections[] = [];
-  const replies: Invocation[][] = [];
+  const replies: (Invocation[] | string)[] = [];
   let invalid = false;
   let rejected: string | undefined;
   const server = serve({
