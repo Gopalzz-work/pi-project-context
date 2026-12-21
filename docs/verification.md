@@ -20,7 +20,11 @@ then checks all TypeScript tests, fixtures and the verification script with Bun 
 CI rejects skipped tests and requires at least 19 passing cases.
 The suite runs real Pi processes against disposable settings and loopback servers. It checks menu
 actions, project isolation, native saves, exposure, privacy, replay, summary routing and failure recovery.
-Do not use live credentials or publish request bodies. Run `actionlint` for workflow changes.
+Do not use live credentials or publish request bodies.
+
+Run `actionlint` from the repository root for workflow changes. CI runs actionlint 1.7.12 in a
+separate Ubuntu job. It verifies the release archive against the pinned SHA-256 digest before extraction.
+When you update actionlint, update the version and digest together in [ci.yml](../.github/workflows/ci.yml).
 Review [the native matrix](advanced-50-evidence.md), [transport evidence](transport.md) and [overview probe](overview-41-evidence.md).
 
 ## Interactive check before release
