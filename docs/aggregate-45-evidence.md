@@ -1,5 +1,7 @@
 # Local history (#45): initial verification
 
+> Follow-up on integration/26: 4 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 At `51c370b`, run `bun test tests/integration/aggregate.test.ts` on Windows.
 The fixture uses Pi 1.10.0, disposable projects and a synthetic loopback provider.
 

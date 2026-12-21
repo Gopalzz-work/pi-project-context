@@ -1,5 +1,7 @@
 # General settings: #46 verification
 
+> Follow-up on integration/26: 6 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 Base: `integration/26` at `5c177c3`. Target: [Pi 1.10.0 matrix](../tests/native-1.10.0.json).
 Run `bun test tests/integration/settings.test.ts`. Each command starts Pi with a disposable agent directory and project. The tests send no chat prompt.
 

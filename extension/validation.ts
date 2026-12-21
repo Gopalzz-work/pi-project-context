@@ -1,4 +1,4 @@
-import { object } from './capture.ts';
+import { credentialFlag, mask, object } from './capture.ts';
 import { mcpSchema, settingsSchema, type Schema } from './schema.ts';
 
 export const serverPath = '$.mcpServers.patternProperties.^[A-Za-z0-9_-]+$';
@@ -98,6 +98,19 @@ export function checkCredentials(data: Config, original: Config) {
   for (const [name, server] of Object.entries(servers)) {
     if (!object(server)) continue;
     const old = object(previous) ? previous[name] : undefined;
+    const args = server['args'];
+    if (Array.isArray(args) && (!object(old) || JSON.stringify(old['args']) !== JSON.stringify(args)) &&
+        args.some(arg => typeof arg === 'string' && (credentialFlag.test(arg) || mask(arg) !== arg))) {
+      throw new Error('Move credentials out of command arguments');
+    }
+    const address = server['url'];
+    if (typeof address === 'string' && (!object(old) || address !== old['url'])) {
+      const url = new URL(address);
+      for (const key of url.searchParams.keys()) {
+        if (/token|passw|secret|key|sig|auth|credential|cookie/i.test(key)) throw new Error('Remove URL credentials');
+      }
+      if (mask(address) !== address) throw new Error('Remove URL credentials');
+    }
     for (const field of ['env', 'headers', 'oauth']) {
       const values = server[field];
       const prior = object(old) ? old[field] : undefined;

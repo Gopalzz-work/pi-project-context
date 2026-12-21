@@ -1,5 +1,7 @@
 # Request comparison: #39 verification
 
+> Follow-up on integration/26: 8 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 Base: `integration/26` at `3d20d72`. Host: Pi 1.10.0 on Windows. The fixture uses a disposable project and a synthetic loopback provider.
 
 ## Initial results

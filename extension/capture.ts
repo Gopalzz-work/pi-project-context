@@ -1,7 +1,9 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 
 const limit = 128 * 1024;
-const sensitive = /authorization|headers?|cookie|passw(?:or)?d|secret|credentials?|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|private[-_ ]?key|^token$|^env$/i;
+const sensitive = /authorization|headers?|cookie|passw(?:or)?d|secret|credentials?|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|private[-_ ]?key|(?:api|id|auth|session|bearer)[-_ ]?token|^token$|^env$/i;
+
+export const credentialFlag = /(?:^|[\s"',[])-(?:-?(?:password|passwd|token|secret|credentials?|authorization|cookie|(?:access|refresh|api|id|auth|session)[-_]?(?:token|key)|private[-_]?key)|[pu])(?:$|[\s="'\],])/i;
 
 export function inert(text: string) {
   return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ');
@@ -9,6 +11,7 @@ export function inert(text: string) {
 
 export function mask(text: string) {
   const clean = inert(text).replace(/\b(?:bearer|basic)\s+[^\s"',}]+/gi, '[redacted]');
+  if (credentialFlag.test(clean) || /["'](?:headers?|env)["']\s*:/i.test(clean)) return '[redacted]';
   // A nested JSON string, a shell assignment or a multi-line key can span fields.
   // Discard the whole string rather than guessing where the credential ends.
   if (/-----BEGIN .*PRIVATE KEY|(?:password|passwd|secret|authorization|credential|token|api[-_ ]?key|cookie)[\w-]*["']?\s*[:=]|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{6,}|:\/\/[^/\s]+@|[?&](?:key|sig)=/i.test(clean)) return '[redacted]';
@@ -64,6 +67,10 @@ function decode(payload: unknown, record: Capture) {
       return result;
     }
     if (Array.isArray(value)) {
+      if (value.slice(0, 256).some(entry => typeof entry === 'string' && credentialFlag.test(entry))) {
+        partial = true;
+        return '[redacted]';
+      }
       if (value.length > 256) partial = true;
       return value.slice(0, 256).map(v => sanitize(v, depth + 1));
     }
@@ -110,7 +117,7 @@ function decode(payload: unknown, record: Capture) {
       continue;
     }
     const value = payload[key];
-    if (Array.isArray(value) && value.length) {
+    if (Array.isArray(value) && value.length && !['args', 'argv', 'arguments'].includes(key)) {
       for (let i = 0; i < value.length; i++) {
         if (remaining <= 0 || nodes <= 0) { record.omitted = true; break; }
         append(`${key}[${i}]`, value[i]);
