@@ -2,7 +2,7 @@ import { lstatSync, mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSy
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { inert, mask, object } from './capture.ts';
-import { validateMcp, validateSettings } from './validation.ts';
+import { checkCredentials, validateMcp, validateSettings } from './validation.ts';
 import { readConfig, validModelId } from './preferences.ts';
 
 export type Document = Record<string, unknown>;
@@ -104,6 +104,7 @@ export function openProject(cwd: string, agent: string, trusted: () => boolean) 
     const updates = plan();
     if (!updates.length) return;
     if (reviewed !== JSON.stringify(updates.map(d => [d.file, d.after]))) throw Error('Draft changed');
+    checkCredentials(mcp.data, parse(mcp.before));
     const staged = new Set<string>();
     const written: typeof updates = [];
     function verify() {

@@ -4,6 +4,8 @@ import { observe } from './capture.ts';
 import { differences, inspect } from './explorer.ts';
 import { indicator } from './pressure.ts';
 import { mcp, settings } from './editor.ts';
+import { recommendations } from './review.ts';
+import { usage } from './usage.ts';
 import { aggregates } from './aggregate.ts';
 import { overview } from './overview.ts';
 import { migrate } from './migration.ts';
@@ -30,7 +32,9 @@ export function plainContext(pi: ExtensionAPI, command: () => string) {
   const history = observe(pi);
   const local = aggregates(pi, history.latest);
   const meter = indicator(pi);
-  const summary = registerCompaction(pi);
+  const summary = registerCompaction(pi, meter.measure);
+  const report = usage(pi);
+  const review = recommendations(pi);
 
   return async (ctx: ExtensionCommandContext, args: string) => {
     if (/^trim(?:\s|$)/.test(args)) {
@@ -49,6 +53,12 @@ export function plainContext(pi: ExtensionAPI, command: () => string) {
         const selection = await overview(ctx, command(), history.latest(), meter.measure(ctx));
         page = selection.page;
         filter = selection.filter;
+      }
+      if (page === 'review') return review(ctx);
+      if (page === 'usage') {
+        if (await report(ctx) !== 'Back') return;
+        page = '';
+        continue;
       }
       if (page === 'diff') return differences(ctx, history, local);
       if (page === 'migrate') return migrate(ctx);
