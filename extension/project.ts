@@ -47,7 +47,7 @@ function diff(before: Document, after: Document, path = ''): string[] {
     const right = Object.hasOwn(after, key) ? after[key] : undefined;
     if (JSON.stringify(left) === JSON.stringify(right)) continue;
     const name = `${path}/${mask(key.replaceAll('~', '~0').replaceAll('/', '~1'))}`;
-    if (/secret|auth|headers|env|password|token$|apiKey/i.test(key)) changes.push(`${name}: [masked change]`);
+    if (/secret|auth|headers|env|password|token$|apiKey|^args$/i.test(key)) changes.push(`${name}: [masked change]`);
     else if (object(left) || object(right)) {
       const nested = diff(object(left) ? left : {}, object(right) ? right : {}, name);
       changes.push(...(nested.length ? nested : [`${name}: ${display(left)} → ${display(right)}`]));

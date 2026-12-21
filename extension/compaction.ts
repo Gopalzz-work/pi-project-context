@@ -72,15 +72,16 @@ export function registerCompaction(pi: ExtensionAPI) {
         ctx.ui.notify(`Compaction model unavailable: ${id}. Choose another model in /context.`, 'warning');
         return { cancel: true };
       }
-      if (model.provider !== ctx.model?.provider && consent !== id) {
+      const destination = JSON.stringify([id, model.baseUrl]);
+      if ((model.provider !== ctx.model?.provider || model.baseUrl !== ctx.model?.baseUrl) && consent !== destination) {
         const revision = generation;
         if (!ctx.hasUI || !await ctx.ui.confirm('Allow summary provider?',
-          `Send conversation history to ${inert(id)} for this session? Refuse to stop compaction.`) ||
+          `Send conversation history to ${inert(id)} at ${inert(new URL(model.baseUrl).origin)} for this session? Refuse to stop compaction.`) ||
           revision !== generation || event.signal.aborted) {
           if (ctx.hasUI) ctx.ui.notify('Compaction cancelled. Choose Follow chat model to continue.', 'warning');
           return { cancel: true };
         }
-        consent = id;
+        consent = destination;
       }
       // Pi prepares the cut and validates the summary. The registry resolves this provider's credentials.
       const compaction = await compact(event.preparation, model, undefined, undefined,
@@ -103,7 +104,7 @@ export function registerCompaction(pi: ExtensionAPI) {
   async function edit(ctx: ExtensionContext) {
     const chat = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : 'unavailable';
     const current = selection();
-    const route = current && current !== consent && !current.startsWith(encodeURIComponent(ctx.model?.provider ?? '') + '/')
+    const route = current && !consent && (!current.startsWith(encodeURIComponent(ctx.model?.provider ?? '') + '/') || models(ctx).get(current)?.baseUrl !== ctx.model?.baseUrl)
       ? ' · destination consent required' : '';
     const action = await ctx.ui.select(`Chat: ${inert(chat)}\n${status()}${route}`,
       ['Session', 'Project', 'Clear session override', 'Cancel']);

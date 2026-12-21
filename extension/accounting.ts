@@ -14,7 +14,7 @@ export function category(segment: Segment) {
     return 'Tool declarations';
   }
   if (role === 'system' || role === 'developer') return 'Instructions';
-  if (type === 'tool_search_output') return 'Discovery results';
+  if (segment.discovery || type === 'tool_search_output') return 'Discovery results';
   if (role === 'tool' || type === 'function_call_output') return 'Tool results';
   if (type === 'compaction' || role === 'compactionSummary') return 'Summaries';
   if (role === 'user' || role === 'assistant' || type === 'function_call') return 'Messages';

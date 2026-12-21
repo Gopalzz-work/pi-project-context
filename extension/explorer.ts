@@ -3,7 +3,7 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { evidence, type captureHistory, type Segment } from './capture.ts';
 import { category, compare, distribution, estimate } from './accounting.ts';
 
-export async function differences(ctx: ExtensionContext, history: ReturnType<typeof captureHistory>) {
+export async function differences(ctx: ExtensionContext, history: ReturnType<typeof captureHistory>, local: (context: ExtensionContext) => Promise<void>) {
   let from = history.all().at(-2)?.id;
   let to = history.all().at(-1)?.id;
   for (;;) {
@@ -16,8 +16,9 @@ export async function differences(ctx: ExtensionContext, history: ReturnType<typ
     const title = a && b ? 'Changes · masked JSON · ~1 token per 4 UTF-8 bytes' :
       'Need two retained requests · unavailable or evicted';
     const action = await pick(ctx, title, [`From ${labels[left] ?? '?'}`, `To ${labels[right] ?? '?'}`,
-      'Clear captures', 'Cancel', ...a && b ? compare(a, b) : []]);
+      'Clear captures', 'Local history', 'Cancel', ...a && b ? compare(a, b) : []]);
     if (!action || action === 'Cancel') return;
+    if (action === 'Local history') return local(ctx);
     if (action === 'Clear captures') { history.clear(); continue; }
     if (!action.startsWith('From ') && !action.startsWith('To ')) continue;
     const chosen = await ctx.ui.select('Retained requests · oldest evicted first', labels);

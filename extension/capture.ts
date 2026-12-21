@@ -21,6 +21,7 @@ export function object(value: unknown): value is Record<string, unknown> {
 
 export interface Segment {
   path: string;
+  discovery?: boolean;
   text: string;
   bytes: number;
   partial: boolean;
@@ -81,10 +82,20 @@ function decode(payload: unknown, record: Capture) {
     }
     return typeof value === 'number' || typeof value === 'boolean' ? value : null;
   }
+  const discoveries = new Set<string>();
   function append(path: string, value: unknown) {
     partial = false;
     const text = JSON.stringify(sanitize(value, 0));
-    const entry = { path, text, bytes: Buffer.byteLength(text), partial };
+    const entry: Segment = { path, text, bytes: Buffer.byteLength(text), partial };
+    const safe: unknown = JSON.parse(text);
+    if (object(safe) && typeof safe['call_id'] === 'string') {
+      const id = safe['call_id'];
+      if (safe['type'] === 'function_call' && (safe['name'] === 'tool_search' ||
+          (safe['name'] === 'codemode' && typeof safe['arguments'] === 'string' && /\bapi\s*\(/.test(safe['arguments'])))) {
+        discoveries.add(id);
+      }
+      if (safe['type'] === 'function_call_output' && discoveries.has(id)) entry.discovery = true;
+    }
     remaining -= Buffer.byteLength(JSON.stringify(entry)) + 1;
     if (remaining < 0) { record.omitted = true; return; }
     record.segments.push(entry);

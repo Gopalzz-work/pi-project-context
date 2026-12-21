@@ -204,12 +204,16 @@ export async function mcp(pi: ExtensionAPI, ctx: ExtensionContext) {
       if (!name) return;
       const data = map(servers[name]);
       const variant = 'url' in data ? '|1' : 'command' in data ? '|0' : '|2';
-      const label = variant === '|2' ? 'Narrow override · inherited connection stays private' : 'Full replacement · inherited definition does not merge';
+      const label = (variant === '|2' ? 'Narrow override · inherited connection stays private' : 'Full replacement · inherited definition does not merge') +
+        '\nDisabling stops startup. Prior descriptions can remain in history. Exposure is not a security boundary.';
       const change = await ctx.ui.select(label, ['Disable', 'Enable', 'Edit', 'Reset', 'Back']);
       if (change === 'Reset') delete servers[name];
       else if (change === 'Disable' || change === 'Enable') servers[name] = { ...data, enabled: change === 'Enable' };
       else if (change === 'Edit') {
-        const reset = await group(ctx, { schema: mcpSchema, path: serverPath + variant, data, inherited: {}, loaded: {} });
+        const base = map(inherited[name]);
+        const defaults = variant === '|2' ? { exposure: base['exposure'] ?? 'codemode', enabled: base['enabled'] ?? true,
+          toolExposure: base['toolExposure'] } : {};
+        const reset = await group(ctx, { schema: mcpSchema, path: serverPath + variant, data, inherited: defaults, loaded: {} });
         if (reset || !Object.keys(data).length) delete servers[name];
         else servers[name] = data;
       } else continue;
