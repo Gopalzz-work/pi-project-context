@@ -17,6 +17,8 @@ Initial result: **3 passed, 8 failed**. The three existing optimization cases pa
 - An external edit changed the approved server override but kept it disabled. The report did not mark the comparison as incompatible.
 - A second observation before restart still contained the declaration. The pending report gave no credit. After restart the declaration disappeared, but the report did not show the reduction.
 
+After the integration fix `f1ac7ec`, the same command at `214587f` gave **11 passed, 0 failed, 0 skipped**. Oxlint with warnings denied and `bun tests/typecheck.ts` passed. This closes the eight regressions for the inputs above, not all possible credential or comparison cases.
+
 Use [verification](verification.md) for the full checks. Record the final revision, full suite, workflow and Windows and Linux terminal checks separately. Do not use this initial run as a release decision.
 
 ## Story evidence and limits
@@ -62,7 +64,7 @@ Use [verification](verification.md) for the full checks. Record the final revisi
 | 37 | `review`, `handoff` | One native Yes saves the selected change. Tests reject fake consent, stale edits, replay and extra patches. The handoff proof is not the production review test. |
 | 38 | `review`, `menu` | The proposal scope excludes arbitrary edits. The [skill](../.pi/skills/project-trim/SKILL.md) directs the model to protect dependencies. Tests cannot establish which servers a task needs. |
 | 39 | `optimization`, `aggregate` | Prediction differs from observed declaration changes. Tests exclude discovery and conversation growth. See the two initial comparison failures. |
-| 40 | `capture`, `explorer`, `aggregate`, `review-privacy` | Tests check eviction, byte limits, clearing, terminal controls and counts-only storage. The initial four masking failures prevent a general privacy claim. |
+| 40 | `capture`, `explorer`, `aggregate`, `review-privacy` | Tests check eviction, byte limits, clearing, terminal controls and counts-only storage. The four masking cases now pass. This does not establish detection of arbitrary credentials. |
 | 41 | `aggregate`, `optimization` | Persistence starts off. Checks cover project isolation, disable across restart and clear without a measurement prompt. |
 | 42 | `migration`, `menu` | Startup ignores legacy choices. Explicit preview covers trust, unsupported and ambiguous choices, cancellation, conflicts and selected conversions. |
 | 43 | `prefix`, `provider-evidence`, `overview` | Replay compares ordered tools and history through inspection, reconnect, resume and branch. A changed control detects drift. The optional skill changes native advertisement. Scope is the tested adapter. |
