@@ -4,6 +4,8 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
 ### Added
 
 - Inspect masked prepared requests, compare retained observations and review provider usage in plain Pi.
@@ -60,6 +62,7 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 - Reject conflicting initial themes before replacing saved choices.
 
-[Unreleased]: https://github.com/Gopalzz-work/pi-project-context/compare/v0.1.0...main
+[Unreleased]: https://github.com/Gopalzz-work/pi-project-context/compare/v0.2.0...main
+[0.2.0]: https://github.com/Gopalzz-work/pi-project-context/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Gopalzz-work/pi-project-context/compare/v0.1.0-alpha.1...v0.1.0
 [0.1.0-alpha.1]: https://github.com/Gopalzz-work/pi-project-context/tree/v0.1.0-alpha.1

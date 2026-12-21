@@ -5,7 +5,7 @@ It does not register a model-visible tool, run a proxy or send a measurement pro
 
 ## Install
 
-This branch contains **unreleased** changes. [v0.1.0](https://github.com/Gopalzz-work/pi-project-context/releases/tag/v0.1.0) remains available.
+Download and extract [pi-project-context-0.2.0.zip](https://github.com/Gopalzz-work/pi-project-context/releases/download/v0.2.0/pi-project-context-0.2.0.zip).
 
 1. Copy all TypeScript files from [extension/](extension/) to `~/.pi/agent/extensions/pi-project-context/`. Load only one copy.
 2. Optionally copy [.pi/skills/project-trim/](.pi/skills/project-trim/) into `~/.pi/agent/skills/`.
