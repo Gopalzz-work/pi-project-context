@@ -1,5 +1,7 @@
 # Issue 33: Trusted project settings
 
+> Follow-up on integration/26: 9 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 Run `bun test tests/integration/project.test.ts` from the repository root.
 Use the Pi 1.10.0 environment in [verification](../verification.md).
 

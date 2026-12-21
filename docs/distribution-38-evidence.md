@@ -1,5 +1,7 @@
 # Request distribution (#38)
 
+> Follow-up on integration/26: 3 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 Test commit: `5937595`. Integration base: `3689444`. Windows, Bun 1.5.0.
 These results describe the checks **before implementation**, not release approval.
 

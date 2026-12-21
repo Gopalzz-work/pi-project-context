@@ -1,5 +1,7 @@
 # Legacy migration checks (#35)
 
+> Follow-up on integration/26: 9 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 Windows, Pi 1.10.0, Bun 1.5.0. Each test starts Pi in a disposable nested project with synthetic loopback services.
 
 - Before the implementation at `2ef1444`, seven tests failed. Startup used the legacy model. The migration command did not show the expected dialogs or trust notice.

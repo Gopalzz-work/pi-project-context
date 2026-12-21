@@ -1,5 +1,7 @@
 # MCP exposure checks (#49)
 
+> Follow-up on integration/26: 4 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
+
 Windows, Pi 1.10.0, Responses loopback, integration base `51c370b`.
 Run `bun test tests/integration/exposure.test.ts`. One test passed. Three failed.
 The type check and Oxlint passed.

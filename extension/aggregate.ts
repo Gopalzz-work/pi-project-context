@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { key, readConfig } from './preferences.ts';
 import { object, type Capture } from './capture.ts';
 import { draft } from './editor.ts';
+import type { Project } from './project.ts';
 import { distribution } from './accounting.ts';
 
 const categories = ['Instructions', 'Tool declarations', 'MCP declarations', 'Discovery results', 'Tool results', 'Summaries', 'Messages', 'Unclassified'];
@@ -49,13 +50,18 @@ function store(ctx: ExtensionContext) {
       throw error;
     }
   }
-  const version: number[] = Array.isArray(data['version']) && data['version'].length === 16 &&
+  const version: number[] = Array.isArray(data['version']) && [16, 32].includes(data['version'].length) &&
     data['version'].every(n => Number.isInteger(n) && n >= 0 && n <= 255) ? data['version'] : [];
   return { enabled, rows, version, write, project, timestamp };
 }
 
 function contract(item: Capture, project: string) {
   return [...Buffer.from(key(project, item.model, item.adapter, 'ceil-utf8-json-v1'), 'hex').subarray(0, 16)];
+}
+
+// Match the reviewed project state without keeping server names or document contents.
+function configuration(project: Project) {
+  return [...Buffer.from(key(project.root, JSON.stringify(project.settings), JSON.stringify(project.mcp)), 'hex').subarray(0, 16)];
 }
 
 export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) {
@@ -71,18 +77,25 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
       const local = store(ctx);
       if (!local.enabled) return;
       const version = contract(item, local.project);
-      const rows = version.join() === local.version.join() ? local.rows : [];
-      local.write(true, [...rows, counts(item)], version);
+      const compatible = version.join() === local.version.slice(0, 16).join();
+      // Only a process that started after the approval can observe startup changes.
+      if (local.timestamp && performance.timeOrigin <= local.timestamp) return;
+      const rows = compatible ? local.rows : [];
+      local.write(true, [...rows, counts(item)], compatible ? local.version : version, compatible ? local.timestamp : 0);
       unavailable = false;
     } catch { unavailable = true; }
   });
   let pending = new Set<string>();
   pi.on('session_shutdown', () => { pending.clear(); });
-  function approved(ctx: ExtensionContext, names: string[]) {
+  function approved(ctx: ExtensionContext, names: string[], project: Project) {
     pending = new Set(names);
     try {
       const local = store(ctx);
-      if (local.enabled) local.write(true, local.rows, local.version, Date.now());
+      const item = latest();
+      if (local.enabled && item && !item.omitted && !item.failed && item.time === local.rows.at(-1)?.time) {
+        const version = [...contract(item, local.project), ...configuration(project)];
+        local.write(true, local.rows, version, Date.now());
+      } else if (local.enabled) local.write(true, local.rows, local.version.slice(0, 16), 0);
     } catch { unavailable = true; }
   }
   async function report(ctx: ExtensionContext) {
@@ -108,7 +121,8 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
     const baseline = local.rows.findLast(r => r.time <= local.timestamp);
     const next = local.rows.find(r => r.time > local.timestamp);
     const comparable = current && baseline && next && local.enabled && local.timestamp && !pending.size && rows.length > 0 &&
-      contract(current, local.project).join() === local.version.join();
+      performance.timeOrigin > local.timestamp && !unavailable &&
+      [...contract(current, local.project), ...configuration(project)].join() === local.version.join();
     const result = comparable && baseline && next ?
       `Observed MCP declarations: ${(next.categories['MCP declarations'] ?? 0) - (baseline.categories['MCP declarations'] ?? 0)} estimated tokens. Not proof of causation.` :
       'Observed: not comparable · missing, partial or incompatible baseline.';
@@ -123,14 +137,14 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
     const item = latest();
     const right = local.rows.at(-1);
     const left = local.rows.at(-2);
-    const comparable = item && !item.omitted && !item.failed && local.enabled && contract(item, local.project).join() === local.version.join();
+    const comparable = item && !item.omitted && !item.failed && local.enabled && contract(item, local.project).join() === local.version.slice(0, 16).join();
     const changes = comparable && left && right ? categories.map(name =>
       `${name}: ${(right.categories[name] ?? 0) - (left.categories[name] ?? 0)} estimated tokens`) : ['Not comparable · missing or incompatible baseline'];
     const title = [`Local history: ${local.enabled ? 'enabled' : 'disabled'} · ${local.rows.length}/20`,
       'Last two compatible observations · size changes, not verified savings', ...changes];
     if (unavailable) title.push('Some counts could not be recorded.');
     const choice = await ctx.ui.select(title.join('\n'), ['Enable', 'Disable', 'Clear', 'Cancel']);
-    if (choice === 'Enable' || choice === 'Disable') local.write(choice === 'Enable', local.rows, local.version);
+    if (choice === 'Enable' || choice === 'Disable') local.write(choice === 'Enable', local.rows, local.version.slice(0, 16), 0);
     if (choice === 'Clear') local.write(local.enabled, [], [], 0);
   }
   return { manage, report, approved };
