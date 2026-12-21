@@ -1,4 +1,4 @@
-import { spawn } from 'bun';
+import { drive, installPlain, type Answer } from '../fixtures/rpc.ts';
 import { expect, test } from 'bun:test';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -6,82 +6,6 @@ import { withHost } from '../fixtures/pi-host.ts';
 import { comparePrefix } from '../fixtures/replay.ts';
 import { mcpServer } from '../fixtures/mcp-server.ts';
 import { key, preferences } from '../../extension/preferences.ts';
-
-type Answer = string | boolean;
-
-async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string, compact = false, trusted = false) {
-  const child = spawn(['node', cli, '--mode', 'rpc', '--no-session', '--model', 'offline/probe', trusted ? '--approve' : '--no-approve'], {
-    cwd, env, stdin: 'pipe', stdout: 'pipe', stderr: 'ignore',
-  });
-  const timer = setTimeout(() => child.kill(), 75_000);
-  const events: string[] = [];
-  const send = async (payload: object) => {
-    child.stdin.write(`${JSON.stringify(payload)}\n`);
-    await child.stdin.flush();
-  };
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let command = '';
-  let commands: string[] = [];
-  let phase = 'start';
-  try {
-    await send({ type: 'get_commands' });
-    for await (const chunk of child.stdout) {
-      buffer += decoder.decode(chunk, { stream: true });
-      while (buffer.includes('\n')) {
-        const end = buffer.indexOf('\n');
-        const event = JSON.parse(buffer.slice(0, end));
-        buffer = buffer.slice(end + 1);
-        if (event.type === 'response' && event.command === 'get_commands') {
-          commands = event.data.commands.map((c: { name: string }) => c.name);
-          command = event.data.commands.find((c: { sourceInfo: { path: string } }) =>
-            c.sourceInfo.path.replaceAll('\\', '/').endsWith('/extension/index.ts'))?.name;
-          if (!command) throw new Error('No manager command');
-          phase = turns ? 'first' : 'menu';
-          await send({ type: 'prompt', message: turns ? 'first' : input ?? `/${command}` });
-        } else if (event.type === 'agent_settled') {
-          if (phase === 'first') {
-            phase = 'menu';
-            await send({ type: 'prompt', message: input ?? `/${command}` });
-          } else if (phase === 'second') child.stdin.end();
-        } else if (event.type === 'extension_ui_request') {
-          events.push([event.title, event.message, ...(event.options ?? [])].join(' '));
-          if (!['select', 'confirm', 'input'].includes(event.method)) continue;
-          const value = answers.shift();
-          if (value === undefined) throw new Error('Unexpected dialog');
-          const response = { type: 'extension_ui_response', id: event.id };
-          if (event.method === 'select') {
-            if (typeof value !== 'string') throw new Error('Expected a menu selection');
-            const option = event.options.find((o: string) => o.startsWith(value));
-            if (!option) throw new Error(`Missing test option: ${value}`);
-            await send({ ...response, value: option });
-          } else if (event.method === 'input') await send({ ...response, value });
-          else await send({ ...response, confirmed: value });
-        } else if (event.type === 'response' && event.command === 'prompt' && phase === 'menu') {
-          if (!event.success) throw new Error('Manager command failed');
-          if (compact) {
-            phase = 'compact';
-            await send({ type: 'compact', customInstructions: 'Preserve the checklist' });
-          } else if (turns) {
-            phase = 'second';
-            await send({ type: 'prompt', message: 'second' });
-          } else child.stdin.end();
-        } else if (event.type === 'response' && event.command === 'compact') {
-          events.push(event.success ? 'Compacted' : `Compaction failed: ${event.error}`);
-          if (event.data?.firstKeptEntryId) events.push('Kept boundary');
-          phase = 'second';
-          await send({ type: 'prompt', message: 'second' });
-        }
-      }
-    }
-    expect(await child.exited).toBe(0);
-    expect(answers.length).toBe(0);
-    return { command, commands, text: events.join('\n') };
-  } finally {
-    clearTimeout(timer);
-    if (child.exitCode === null) child.kill();
-  }
-}
 
 test('plain preferences isolate non-Git folders under home and reject stale saves', async () => {
   await withHost(async ({ cwd, root }) => {
@@ -108,14 +32,6 @@ test('plain preferences isolate non-Git folders under home and reject stale save
     expect(preferences(agent, nested).saved.get(id)).toBe(false);
   });
 });
-
-function installPlain(agent: string) {
-  const folder = join(agent, 'extensions/extension');
-  mkdirSync(folder, { recursive: true });
-  for (const file of ['index.ts', 'plain.ts', 'preferences.ts', 'compaction.ts', 'startup.ts']) {
-    copyFileSync(resolve(import.meta.dir, '../../extension', file), join(folder, file));
-  }
-}
 
 test('interactive toggles keep focus on the same skill as Apply and Save appear and disappear', async () => {
   await withHost(async ({ agent, run }) => {
