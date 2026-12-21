@@ -123,10 +123,16 @@ async function review({ target, message = invoke, reply = proposal, decision, re
 test('one native Yes disables only sample and stops its discovery after restart',
   () => review({ decision: 'yes' }), 95_000);
 
-test('Cancel writes nothing and the same proposal cannot reopen review',
+test('Cancel leaves the project unchanged',
+  () => review({ decision: 'cancel' }), 50_000);
+
+test('Yes preserves a concurrent project edit',
+  () => review({ decision: 'stale' }), 50_000);
+
+test('the same proposal cannot reopen review after Cancel',
   () => review({ decision: 'cancel', replay: true }), 50_000);
 
-test('Yes preserves a concurrent project edit and consumes the stale proposal',
+test('the same proposal cannot reopen review after a stale edit',
   () => review({ decision: 'stale', replay: true }), 50_000);
 
 test('a model confirmation cannot authorize a change',
