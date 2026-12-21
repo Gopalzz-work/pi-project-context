@@ -34,7 +34,7 @@ export function plainContext(pi: ExtensionAPI, command: () => string) {
   const meter = indicator(pi);
   const summary = registerCompaction(pi, meter.measure);
   const report = usage(pi);
-  const review = recommendations(pi);
+  const review = recommendations(pi, local.approved);
 
   return async (ctx: ExtensionCommandContext, args: string) => {
     if (/^trim(?:\s|$)/.test(args)) {

@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSy
 import { join } from 'node:path';
 import { key, readConfig } from './preferences.ts';
 import { object, type Capture } from './capture.ts';
+import { draft } from './editor.ts';
 import { distribution } from './accounting.ts';
 
 const categories = ['Instructions', 'Tool declarations', 'MCP declarations', 'Discovery results', 'Tool results', 'Summaries', 'Messages', 'Unclassified'];
@@ -32,11 +33,12 @@ function store(ctx: ExtensionContext) {
   if (!object(data)) throw Error('Invalid history');
   const enabled = data['enabled'] === 1;
   const rows = Array.isArray(data['history']) ? data['history'].filter(valid).slice(-20) : [];
-  function write(active: boolean, samples: ReturnType<typeof counts>[], version: number[]) {
+  const timestamp = Number.isSafeInteger(data['timestamp']) ? Number(data['timestamp']) : 0;
+  function write(active: boolean, samples: ReturnType<typeof counts>[], version: number[], approved = timestamp) {
     check();
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const temp = `${file}.lock`;
-    writeFileSync(temp, JSON.stringify({ enabled: Number(active), version, history: samples.slice(-20) }), { flag: 'wx', mode: 0o600 });
+    writeFileSync(temp, JSON.stringify({ enabled: Number(active), version, timestamp: approved, history: samples.slice(-20) }), { flag: 'wx', mode: 0o600 });
     try {
       check();
       if (previous !== readConfig(file)) throw Error('History changed');
@@ -49,7 +51,7 @@ function store(ctx: ExtensionContext) {
   }
   const version: number[] = Array.isArray(data['version']) && data['version'].length === 16 &&
     data['version'].every(n => Number.isInteger(n) && n >= 0 && n <= 255) ? data['version'] : [];
-  return { enabled, rows, version, write, project };
+  return { enabled, rows, version, write, project, timestamp };
 }
 
 function contract(item: Capture, project: string) {
@@ -74,12 +76,54 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
       unavailable = false;
     } catch { unavailable = true; }
   });
-  return async function manage(ctx: ExtensionContext) {
+  let pending = new Set<string>();
+  pi.on('session_shutdown', () => { pending.clear(); });
+  function approved(ctx: ExtensionContext, names: string[]) {
+    pending = new Set(names);
+    try {
+      const local = store(ctx);
+      if (local.enabled) local.write(true, local.rows, local.version, Date.now());
+    } catch { unavailable = true; }
+  }
+  async function report(ctx: ExtensionContext) {
+    const project = draft(ctx);
+    if (!project) return;
+    const item = latest();
+    const local = store(ctx);
+    const disabled = project.mcp['mcpServers'];
+    const rows: string[] = [];
+    const current = item && !item.omitted && !item.failed && item.adapter === 'openai-responses' ? item : undefined;
+    if (object(disabled)) for (const [name, data] of Object.entries(disabled)) {
+      if (!object(data) || data['enabled'] !== false || !/^[\w-]+$/.test(name)) continue;
+      const prefix = 'mcp__' + name + '__';
+      const present = current?.segments.some(s => {
+        if (!s.path.startsWith('tools[')) return false;
+        const v: unknown = JSON.parse(s.text);
+        return object(v) && typeof v['name'] === 'string' && v['name'].startsWith(prefix);
+      });
+      const state = pending.has(name) ? 'approved · pending restart' : 'configured disabled';
+      const exposure = present === undefined ? 'unverified' : present ? 'unchanged · still declared' : 'absent from captured declarations';
+      rows.push(`${name} · ${state} · ${exposure}`);
+    }
+    const baseline = local.rows.findLast(r => r.time <= local.timestamp);
+    const next = local.rows.find(r => r.time > local.timestamp);
+    const comparable = current && baseline && next && local.enabled && local.timestamp && !pending.size && rows.length > 0 &&
+      contract(current, local.project).join() === local.version.join();
+    const result = comparable && baseline && next ?
+      `Observed MCP declarations: ${(next.categories['MCP declarations'] ?? 0) - (baseline.categories['MCP declarations'] ?? 0)} estimated tokens. Not proof of causation.` :
+      'Observed: not comparable · missing, partial or incompatible baseline.';
+    const title = ['Prediction: fewer MCP connections after restart. Token effect unknown.', result,
+      'No credit for messages, discovery results or history. Declaration absence does not prove disconnection.',
+      'Check /mcp for active connections. No raw approval record survives restart.'];
+    if (!rows.length) title.push('No disabled project servers. Activation unverified.');
+    await ctx.ui.select(title.join('\n'), ['Cancel', ...rows]);
+  }
+  async function manage(ctx: ExtensionContext) {
     const local = store(ctx);
     const item = latest();
     const right = local.rows.at(-1);
     const left = local.rows.at(-2);
-    const comparable = item && !item.omitted && contract(item, local.project).join() === local.version.join();
+    const comparable = item && !item.omitted && !item.failed && local.enabled && contract(item, local.project).join() === local.version.join();
     const changes = comparable && left && right ? categories.map(name =>
       `${name}: ${(right.categories[name] ?? 0) - (left.categories[name] ?? 0)} estimated tokens`) : ['Not comparable · missing or incompatible baseline'];
     const title = [`Local history: ${local.enabled ? 'enabled' : 'disabled'} · ${local.rows.length}/20`,
@@ -87,6 +131,7 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
     if (unavailable) title.push('Some counts could not be recorded.');
     const choice = await ctx.ui.select(title.join('\n'), ['Enable', 'Disable', 'Clear', 'Cancel']);
     if (choice === 'Enable' || choice === 'Disable') local.write(choice === 'Enable', local.rows, local.version);
-    if (choice === 'Clear') local.write(local.enabled, [], []);
-  };
+    if (choice === 'Clear') local.write(local.enabled, [], [], 0);
+  }
+  return { manage, report, approved };
 }

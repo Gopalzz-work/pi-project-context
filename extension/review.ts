@@ -38,7 +38,7 @@ function resolve(ctx: ExtensionContext, names: string[]): Proposal | undefined {
   return { names, project, until: Date.now() + 300_000, session: ctx.sessionManager.getSessionId() };
 }
 
-export function recommendations(pi: ExtensionAPI) {
+export function recommendations(pi: ExtensionAPI, approved: (ctx: ExtensionContext, names: string[]) => void) {
   let armed: Proposal | undefined;
   let pending: Proposal | undefined;
   let generation = 0;
@@ -72,6 +72,7 @@ export function recommendations(pi: ExtensionAPI) {
     if (!preview || !await ctx.ui.confirm('Review project-trim recommendations', `${preview}\n${risks}`)) return;
     if (!current()) { ctx.ui.notify('Review expired. Nothing saved.', 'warning'); return; }
     proposal.project.save();
+    approved(ctx, proposal.names);
     ctx.ui.notify('Saved once. Pending restart. Reset each added MCP override to undo.', 'info');
   }
   pi.on('agent_end', async (event, ctx) => {
