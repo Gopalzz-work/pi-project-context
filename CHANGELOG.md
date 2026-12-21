@@ -4,6 +4,11 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+### Removed
+
+- Pi now owns all runtime resources. The extension no longer filters tools, commands, themes or provider input.
+  The old `/context trim` command no longer applies session changes.
+
 ## [0.1.0] - 2026-12-21
 
 ### Changed

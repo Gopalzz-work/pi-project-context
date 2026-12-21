@@ -6,7 +6,7 @@ import { StartupConflict } from './startup.ts';
 
 export default function context(pi: ExtensionAPI) {
   const source = resolve(fileURLToPath(import.meta.url));
-  const manage = plainContext(pi, source);
+  const manage = plainContext(pi);
   pi.on('session_start', (_event, ctx) => {
     const resolved = pi.getCommands().find(command => command.source === 'extension' &&
       resolve(command.sourceInfo.path) === source && /^context(?::[0-9]+)?$/.test(command.name));
@@ -15,7 +15,7 @@ export default function context(pi: ExtensionAPI) {
     }
   });
   pi.registerCommand('context', {
-    description: 'Manage project resources and the compaction model, review a trim draft or show status',
+    description: 'Inspect requests and manage project settings and compaction',
     async handler(args, ctx) {
       if (!ctx.hasUI) return;
       try {
