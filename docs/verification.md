@@ -1,6 +1,6 @@
 # Verify plain Pi
 
-Use Node.js 22.19 or later, Pi 1.10.0, Bun, TypeScript and Node type declarations.
+CI uses Node.js 26.15.1. For local checks, use Node.js 22.19 or later, Pi 1.10.0, Bun, TypeScript and Node type declarations.
 For a nonstandard Pi installation set `PI_TEST_PACKAGE` to the absolute Pi package folder
 that contains `package.json` and `dist`. The default is the Pi 1.10.0 installation under the user's home.
 
