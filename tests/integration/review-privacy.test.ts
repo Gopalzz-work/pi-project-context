@@ -1,0 +1,38 @@
+import { expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { captureHistory } from '../../extension/capture.ts';
+import { openProject } from '../../extension/project.ts';
+import { withHost } from '../fixtures/pi-host.ts';
+
+const marker = 'synthetic-value-54';
+
+for (const [label, entry] of Object.entries({
+  apiToken: { apiToken: marker },
+  id_token: { id_token: marker },
+  'command-line password': { text: `client --password ${marker}` },
+  'JSON-encoded headers': { arguments: JSON.stringify({ headers: { 'X-Custom': marker } }) },
+})) {
+  test(`capture masks ${label} before retention`, () => {
+    const history = captureHistory();
+    history.record({ input: [{ text: 'ordinary-text-54' }, entry] }, 'offline/probe', 'openai-responses');
+    const retained = JSON.stringify(history.all());
+    expect(retained.includes('ordinary-text-54')).toBe(true);
+    expect(retained.includes(marker)).toBe(false);
+  });
+}
+
+for (const [label, server] of Object.entries({
+  'command argument': { command: 'node', args: ['--token', marker] },
+  'URL query': { url: `http://127.0.0.1:8080/mcp?token=${marker}` },
+})) {
+  test(`project rejects a new MCP token in a ${label} before writing`, async () => {
+    await withHost(async ({ cwd, agent }) => {
+      const project = openProject(cwd, agent, () => true);
+      project.mcp['mcpServers'] = { sample: server };
+      expect(project.preview().includes(marker)).toBe(false);
+      expect(() => project.save()).toThrow();
+      expect(existsSync(join(cwd, '.pi'))).toBe(false);
+    });
+  });
+}
