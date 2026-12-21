@@ -30,14 +30,18 @@ function setup({ cwd, agent, env, cli, wire }: Host, url: string, preferences: o
   const globalSettings = join(agent, 'settings.json');
   const inherited = { url, exposure: 'hidden' };
   const servers = JSON.stringify({ mcpServers: { sample: inherited, managed: inherited } });
-  const original = JSON.stringify(preferences);
-  writeFileSync(source, original);
+  let expectedSource = JSON.stringify(preferences);
+  writeFileSync(source, expectedSource);
+  function changeSource() {
+    expectedSource = JSON.stringify({ ...defaults, compactionModel: 'offline/probe' });
+    writeFileSync(source, expectedSource);
+  }
   writeFileSync(globalMcp, servers);
   writeFileSync(globalSettings, '{"quietStartup":true}');
   const folder = join(nested, '.pi');
   async function run(answers: Answer[], beforeAnswer?: (dialog: Dialog) => void, trusted = true, command = '/context migrate') {
     const { text } = await drive(nested, env, answers, false, cli, command, false, trusted, beforeAnswer);
-    expect(read(source) === original).toBe(true);
+    expect(read(source) === expectedSource).toBe(true);
     expect(read(globalMcp) === servers).toBe(true);
     expect(read(globalSettings) === '{"quietStartup":true}').toBe(true);
     expect(existsSync(join(cwd, '.pi'))).toBe(false);
@@ -45,7 +49,7 @@ function setup({ cwd, agent, env, cli, wire }: Host, url: string, preferences: o
     expect(wire.requests.length).toBe(0);
     return text;
   }
-  return { run, folder, nested, mcp: join(folder, 'mcp.json'), context: join(folder, 'project-context.json') };
+  return { run, changeSource, folder, nested, mcp: join(folder, 'mcp.json'), context: join(folder, 'project-context.json') };
 }
 
 async function project(check: (fixture: ReturnType<typeof setup>) => Promise<void>, preferences: object = defaults) {
@@ -123,13 +127,40 @@ test('migration reports managed and native conflicts, unsupported choices and am
       expect(options.some(option => option.startsWith('MCP '))).toBe(false);
     });
     for (const label of ['conflict', 'unsupported', 'ambiguous']) expect(report.toLowerCase().includes(label), label).toBe(true);
-    expect(report.includes('managed')).toBe(true);
+    for (const name of ['sample', 'managed']) {
+      expect(report.split('\n').some(line => /conflict/i.test(line) && line.includes(`MCP ${name}`)), name).toBe(true);
+    }
     expect(read(mcp) === existing).toBe(true);
     expect(JSON.parse(read(context))).toEqual(model);
   }, {
     ...defaults,
     choices: [[sample, false], [managed, false], [legacyKey('server', 'unknown'), false], [legacyKey('theme', 'dark'), true]],
     managed: [{ id: managed, target: managed, signature: legacyKey('{"enabled":false}'), prior: 'inherited' }],
+  });
+}, 90_000);
+
+test('an unavailable model cannot migrate with a verified server', async () => {
+  await project(async ({ run, context, mcp }) => {
+    const report = await run(['MCP sample', 'Preview', true], ({ options }) => {
+      expect(options.some(option => option.startsWith('Compaction model'))).toBe(false);
+    });
+    expect(/unsupported[^\n]*model/i.test(report)).toBe(true);
+    expect(existsSync(context)).toBe(false);
+    expect(JSON.parse(read(mcp))).toEqual({ mcpServers: { sample: { enabled: false } } });
+  }, { ...defaults, compactionModel: 'offline/unavailable' });
+}, 90_000);
+
+test('a concurrent legacy edit invalidates the selected model and server', async () => {
+  await project(async ({ run, changeSource, folder }) => {
+    let changed = false;
+    await run(['MCP sample', 'Compaction model', 'Preview', true], ({ method }) => {
+      if (method === 'confirm') {
+        changeSource();
+        changed = true;
+      }
+    });
+    expect(changed).toBe(true);
+    expect(existsSync(folder)).toBe(false);
   });
 }, 90_000);
 
