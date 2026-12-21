@@ -6,8 +6,8 @@ This is a plain Pi **1.10.0** extension. No separate launcher or build is requir
 ## Requirements
 
 Pi **1.10.0** loads the TypeScript extension directly. You don't need Bun or a
-compiler to use it. The tagged alpha includes an older launcher; use the plain
-Pi files from this checkout together.
+compiler to use it. Version `v0.1.0-alpha.2` removes the launcher from
+`v0.1.0-alpha.1`. Use all five extension files from the same version.
 
 ## Install
 

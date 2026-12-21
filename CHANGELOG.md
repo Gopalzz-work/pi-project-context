@@ -4,6 +4,8 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-21
+
 ### Added
 
 - Choose a separate model for manual and automatic compaction. Apply it for one session or save it for the project.
@@ -32,5 +34,6 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 - Reject conflicting initial themes before replacing saved choices.
 
-[Unreleased]: https://github.com/Gopalzz-work/pi-context/compare/v0.1.0-alpha.1...main
+[Unreleased]: https://github.com/Gopalzz-work/pi-context/compare/v0.1.0-alpha.2...main
+[0.1.0-alpha.2]: https://github.com/Gopalzz-work/pi-context/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Gopalzz-work/pi-context/tree/v0.1.0-alpha.1
