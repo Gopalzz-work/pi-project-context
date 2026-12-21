@@ -23,14 +23,13 @@ export async function advanced(ctx: ExtensionContext, project: Project, target: 
     const parsed: unknown = JSON.parse(raw);
     if (!object(parsed)) throw Error('Invalid document');
     function restore(next: unknown, previous: unknown) {
-      if (!object(next)) return;
+      if (!object(next) && !Array.isArray(next)) return;
       for (const [key, value] of Object.entries(next)) {
-        const old = object(previous) ? previous[key] : undefined;
-        if (typeof value === 'string' && hidden.has(value)) {
+        const old = object(previous) ? previous[key] : Array.isArray(previous) ? previous[Number(key)] : undefined;
+        if (typeof value === 'string' && /^\[masked \d+\]$/.test(value)) {
           if (hidden.get(value) !== key || old === undefined) throw Error('Moved mask');
-          next[key] = old;
-        } else if (Array.isArray(value)) {
-          value.forEach((v, i) => restore(v, Array.isArray(old) ? old[i] : undefined));
+          if (Array.isArray(next)) next[Number(key)] = old;
+          else next[key] = old;
         } else restore(value, old);
       }
     }

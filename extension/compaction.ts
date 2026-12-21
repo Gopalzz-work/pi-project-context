@@ -1,5 +1,6 @@
 import { compact, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 
+import type { pressure } from './pressure.ts';
 import { validModelId } from './preferences.ts';
 import { projectModel } from './project.ts';
 import { confirmDraft, draft } from './editor.ts';
@@ -36,7 +37,7 @@ async function pickModel(ctx: ExtensionContext, current: Selection) {
   return selected && options.has(selected) ? { id: selected } : undefined;
 }
 
-export function registerCompaction(pi: ExtensionAPI) {
+export function registerCompaction(pi: ExtensionAPI, measure: (ctx: ExtensionContext) => ReturnType<typeof pressure>) {
   let session: { id: string | undefined } | undefined;
   let project: Selection;
   let consent: string | undefined;
@@ -106,8 +107,15 @@ export function registerCompaction(pi: ExtensionAPI) {
     const current = selection();
     const route = current && !consent && (!current.startsWith(encodeURIComponent(ctx.model?.provider ?? '') + '/') || models(ctx).get(current)?.baseUrl !== ctx.model?.baseUrl)
       ? ' · destination consent required' : '';
-    const action = await ctx.ui.select(`Chat: ${inert(chat)}\n${status()}${route}`,
-      ['Session', 'Project', 'Clear session override', 'Cancel']);
+    const { tokens, threshold, automatic, keep, reserve } = measure(ctx);
+    const distance = tokens !== undefined && threshold !== undefined && automatic ? Math.max(0, threshold - tokens) : 'unavailable';
+    const entries = ctx.sessionManager.getBranch().filter(entry => entry.type === 'compaction');
+    const title = [`Chat: ${inert(chat)}`, status() + route, `Automatic ${automatic ? 'enabled' : 'disabled'} · Reserve ${reserve} · Keep ${keep}`,
+      `Threshold ${automatic ? threshold ?? 'unavailable' : 'disabled'} · Distance ${distance} tokens (estimated)`,
+      `Compactions ${entries.length} · archived tokens are not active · summary usage unavailable`];
+    const action = await ctx.ui.select(title.join('\n'),
+      ['Session', 'Project', 'Clear session override', 'Cancel', ...entries.map(entry =>
+        `${entry.timestamp} · ${entry.tokensBefore} tokens before · retained boundary ${entry.firstKeptEntryId}`) ]);
     if (action === 'Clear session override') session = undefined;
     else if (action === 'Session') {
       const next = await pickModel(ctx, current);
