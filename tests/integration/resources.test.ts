@@ -51,6 +51,27 @@ test('tool modifiers take effect after restart and reset restores inherited decl
   });
 }, 330_000);
 
+test('package settings do not show a matching source twice as effective', async () => {
+  await withHost(async ({ cwd, agent, env, cli, wire }) => {
+    installPlain(agent);
+    const source = join(cwd, 'bundle');
+    mkdirSync(source);
+    writeFileSync(join(source, 'package.json'), JSON.stringify({ name: 'bundle', pi: { skills: [] } }));
+    mkdirSync(join(cwd, '.pi'));
+    writeFileSync(join(agent, 'settings.json'), JSON.stringify({ packages: [source] }));
+    writeFileSync(join(cwd, '.pi/settings.json'), JSON.stringify({ packages: [{ source: '../bundle', skills: [] }] }));
+    const { menus } = await drive(cwd, env, ['Edit resources', 'Cancel'], false, cli, resources, false, true);
+    const row = menus.flatMap(menu => menu.options).find(option => option.startsWith('packages ·'));
+    expect(row).toContain('inherited');
+    expect(row).toContain('project');
+    const effective = row?.split(' · ').find(part => part.startsWith('effective'));
+    expect(effective?.match(/bundle/g)?.length).toBe(1);
+    expect(effective).toContain('../bundle');
+    expect(effective).toContain('"skills":[]');
+    expect(wire.requests.length).toBe(0);
+  });
+}, 90_000);
+
 test('Pi loads project-relative resources on restart and removes them after reset', async () => {
   await withHost(async ({ cwd, agent, env, cli, wire, run }) => {
     installPlain(agent);

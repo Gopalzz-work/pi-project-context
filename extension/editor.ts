@@ -1,8 +1,10 @@
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { homedir } from 'node:os';
+import { resolve } from 'node:path';
 import { display, openProject, type Document, type Project } from './project.ts';
 import { inert, object } from './capture.ts';
 import { settingsSchema, mcpSchema, type Schema } from './schema.ts';
-import { accepts, alternatives, dynamic, fields, serverPath, writable } from './validation.ts';
+import { accepts, alternatives, dynamic, environmentReference, fields, serverPath, writable } from './validation.ts';
 import { pick } from './picker.ts';
 import { advanced } from './advanced.ts';
 
@@ -30,10 +32,47 @@ const resources = ['defaultTools', 'packages', 'extensions', 'skills', 'prompts'
 const safeKey = (key: string) => !!key && key === inert(key) && !['__proto__', 'constructor', 'prototype'].includes(key);
 const map = (value: unknown): Document => object(value) ? value : {};
 
+// Resolve declarations only. Never install packages or read their manifests for a preview.
+function packageId(entry: unknown, base: string) {
+  const raw = object(entry) ? entry['source'] : entry;
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  const source = raw.trim();
+  if (source.startsWith('npm:')) {
+    const name = /^npm:\s*((?:@[^/]+\/)?[^@/\s]+)(?:@.+)?$/.exec(source)?.[1];
+    return name && 'npm:' + name;
+  }
+  if (/^(?:git:|https?:\/\/|ssh:\/\/)/i.test(source)) {
+    const ref = source.replace(/^git:(?!\/\/)/, '').replace(/^(?:git|ssh|https?):\/\//i, '');
+    const match = /^(?:git@)?([\w.-]+)[:/]([\w./-]+?)(?:\.git)?(?:[@#].*)?$/.exec(ref);
+    return match?.[1] && match[2] ? 'git:' + match[1].toLowerCase() + '/' + match[2] : undefined;
+  }
+  const path = resolve(base, source.replace(/^~(?=[/\\]|$)/, () => homedir()));
+  return 'local:' + (process.platform === 'win32' ? path.toLowerCase() : path);
+}
+
+function packagePreview(local: unknown, inherited: unknown, folder: string) {
+  const selected = new Map<string, unknown>();
+  for (const entry of Array.isArray(local) ? local : []) {
+    const id = packageId(entry, folder);
+    if (!id) return 'unavailable until restart';
+    selected.set(id, entry);
+  }
+  for (const entry of Array.isArray(inherited) ? inherited : []) {
+    const id = packageId(entry, getAgentDir());
+    if (!id) return 'unavailable until restart';
+    const override = selected.get(id);
+    if (override === undefined) selected.set(id, entry);
+    else if (object(override) && override['autoload'] === false) {
+      selected.set(id, { inherited: entry, projectFilter: override });
+    }
+  }
+  return display([...selected.values()]);
+}
+
 function effective(key: string, inherited: unknown, local: unknown) {
   if (!Array.isArray(local)) return local ?? inherited;
   const base = Array.isArray(inherited) ? inherited : [];
-  if (key !== 'defaultTools') return resources.includes(key) ? [...base, ...local] : local;
+  if (key !== 'defaultTools') return ['extensions', 'skills', 'prompts', 'themes'].includes(key) ? [...base, ...local] : local;
   const plain = local.filter(s => !/^[+-]/.test(s));
   const tools = new Set(plain.length || !local.length ? plain : base);
   for (const name of local) {
@@ -49,6 +88,7 @@ interface Scope {
   inherited: Document;
   loaded: Document;
   path: string;
+  folder?: string;
 }
 
 const show = (v: unknown) => object(v) ? 'configured' : display(v);
@@ -59,6 +99,9 @@ function describe(scope: Scope, key: string, path: string) {
   if (!writable(schema, path)) return `${key} · ${schema[path]?.scope} · read only`;
   if (schema === mcpSchema && /headers|env|clientSecret|args/.test(path)) return `${inert(key)} · masked`;
   const base = inherited[key] ?? fallback;
+  if (key === 'packages' && scope.folder) {
+    return `packages · inherited ${show(base)} · project ${show(data[key])} · effective sources ${packagePreview(data[key], base, scope.folder)} · loaded resources depend on manifests and filters`;
+  }
   return `${inert(key)} · inherited ${show(base)} · project ${show(data[key])} · effective ${show(effective(key, base, data[key]))} · loaded ${show(loaded[key])} · default ${show(fallback)}`;
 }
 
@@ -82,7 +125,7 @@ async function scalar(ctx: ExtensionContext, scope: Scope, key: string, path: st
   if (action === 'Edit') {
     const raw = await ctx.ui.input(/headers|env|clientSecret/.test(path) ? 'Environment reference only, not a secret' : `Enter ${input}`);
     if (raw === undefined) return;
-    if (/headers|env|clientSecret/.test(path) && !/^\$\{?[\w]+\}?$/.test(raw)) {
+    if (/headers|env|clientSecret/.test(path) && !environmentReference(raw)) {
       ctx.ui.notify('Use an environment reference instead of a literal credential.', 'warning');
       return;
     }
@@ -152,7 +195,8 @@ async function group(ctx: ExtensionContext, scope: Scope): Promise<boolean> {
 export async function settings(pi: ExtensionAPI, ctx: ExtensionContext, resource = false) {
   const project = draft(ctx);
   if (!project) return;
-  const scope = { schema: settingsSchema, path: '$', data: project.settings, inherited: project.defaults, loaded: map(pi.getSettings()) };
+  const scope = { schema: settingsSchema, path: '$', folder: project.folder, data: project.settings,
+    inherited: project.defaults, loaded: map(pi.getSettings()) };
   const keys = resource ? resources : fields(settingsSchema, '$').filter(key => !resources.includes(key));
   const note = resource ? 'Tools: names replace, +/- modify. Paths combine relative to each source. Matching packages may replace inherited entries. CLI flags can override. Restart to verify.' :
     'Global-only fields are read only. Restricted commands may execute on restart. Pi reads sessionDir before trust.';

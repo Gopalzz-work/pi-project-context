@@ -1,5 +1,5 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { inert, mask, object } from './capture.ts';
+import { inert, mask, object, privateField } from './capture.ts';
 import type { Project } from './project.ts';
 import { mcpSchema, settingsSchema } from './schema.ts';
 
@@ -9,7 +9,7 @@ export async function advanced(ctx: ExtensionContext, project: Project, target: 
   const before = { ...data };
   const hidden = new Map<string, string>();
   const text = JSON.stringify(data, (key, value) => {
-    if (/password|secret|headers|env$|auth|apiKey|^args$/i.test(key) ||
+    if (privateField(key) ||
         typeof value === 'string' && (mask(value) !== value || value !== inert(value))) {
       const placeholder = `[masked ${hidden.size}]`;
       hidden.set(placeholder, key);

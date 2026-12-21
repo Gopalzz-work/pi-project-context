@@ -14,7 +14,7 @@ export function describeModel(id: Selection) {
   return id === null ? 'Unavailable · choose a model' : inert(id ?? followChat);
 }
 
-function models(ctx: ExtensionContext) {
+export function compactionModels(ctx: ExtensionContext) {
   const available = ctx.scopedModels.length
     ? ctx.scopedModels.map(entry => entry.model)
     : ctx.modelRegistry.getAvailable();
@@ -29,7 +29,7 @@ function models(ctx: ExtensionContext) {
 }
 
 async function pickModel(ctx: ExtensionContext, current: Selection) {
-  const options = models(ctx);
+  const options = compactionModels(ctx);
   const selected = await ctx.ui.select(
     `Compaction: ${describeModel(current)}\nThe selected provider receives conversation history for manual and automatic summaries.`,
     ['Back', followChat, ...Array.from(options.keys()).toSorted()]);
@@ -68,7 +68,7 @@ export function registerCompaction(pi: ExtensionAPI, measure: (ctx: ExtensionCon
     }
     if (event.signal.aborted) return { cancel: true };
     try {
-      const model = models(ctx).get(id);
+      const model = compactionModels(ctx).get(id);
       if (!model) {
         ctx.ui.notify(`Compaction model unavailable: ${id}. Choose another model in /context.`, 'warning');
         return { cancel: true };
@@ -105,7 +105,7 @@ export function registerCompaction(pi: ExtensionAPI, measure: (ctx: ExtensionCon
   async function edit(ctx: ExtensionContext) {
     const chat = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : 'unavailable';
     const current = selection();
-    const route = current && !consent && (!current.startsWith(encodeURIComponent(ctx.model?.provider ?? '') + '/') || models(ctx).get(current)?.baseUrl !== ctx.model?.baseUrl)
+    const route = current && !consent && (!current.startsWith(encodeURIComponent(ctx.model?.provider ?? '') + '/') || compactionModels(ctx).get(current)?.baseUrl !== ctx.model?.baseUrl)
       ? ' · destination consent required' : '';
     const { tokens, threshold, automatic, keep, reserve } = measure(ctx);
     const distance = tokens !== undefined && threshold !== undefined && automatic ? Math.max(0, threshold - tokens) : 'unavailable';
@@ -113,9 +113,11 @@ export function registerCompaction(pi: ExtensionAPI, measure: (ctx: ExtensionCon
     const title = [`Chat: ${inert(chat)}`, status() + route, `Automatic ${automatic ? 'enabled' : 'disabled'} · Reserve ${reserve} · Keep ${keep}`,
       `Threshold ${automatic ? threshold ?? 'unavailable' : 'disabled'} · Distance ${distance} tokens (estimated)`,
       `Compactions ${entries.length} · archived tokens are not active · summary usage unavailable`];
-    const action = await ctx.ui.select(title.join('\n'),
-      ['Session', 'Project', 'Clear session override', 'Cancel', ...entries.map(entry =>
-        `${entry.timestamp} · ${entry.tokensBefore} tokens before · retained boundary ${entry.firstKeptEntryId}`) ]);
+    if (entries.length > 3) title.push('Latest three boundaries:');
+    for (const entry of entries.slice(-3)) {
+      title.push(inert(`${entry.timestamp} · ${entry.tokensBefore} tokens before · retained boundary ${entry.firstKeptEntryId}`));
+    }
+    const action = await ctx.ui.select(title.join('\n'), ['Session', 'Project', 'Clear session override', 'Cancel']);
     if (action === 'Clear session override') session = undefined;
     else if (action === 'Session') {
       const next = await pickModel(ctx, current);

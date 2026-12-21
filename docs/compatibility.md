@@ -24,7 +24,9 @@ Migration never deletes or updates private preferences.
 
 ## Recovery
 
-Back up the current documents before undoing a change. Use Reset on a specific new override to inherit again.
+Back up the current documents before undoing a change.
+To inherit a setting or MCP entry again, select **Reset** on the new override.
+To remove the project summary model, select `/context compaction` → **Project** → **Follow chat model**.
 For a replaced value, compare the current file with your backup and edit only the affected keys.
 If a save reports incomplete recovery, stop editing and check each file before restarting Pi.
 Never restore a stale whole file over another person's changes.

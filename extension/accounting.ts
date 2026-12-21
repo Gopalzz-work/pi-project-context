@@ -54,7 +54,7 @@ export function compare(left: Capture, right: Capture) {
   const rows: string[] = [];
   const pending = new Set(left.segments);
   const additions: Segment[] = [];
-  const paths = new Set(left.segments.map(s => s.path));
+  const lastIndex = new Map<string, number>();
   const compatible = left.adapter === right.adapter && left.model === right.model;
   if (!compatible) rows.push('Different model or adapter · estimates not comparable');
   // Match identical occurrences before pairing edits. Do not reuse duplicate messages.
@@ -69,7 +69,16 @@ export function compare(left: Capture, right: Capture) {
     const prior = byText.get(identity(s) + ':' + s.text)?.shift();
     if (!prior) { additions.push(s); continue; }
     pending.delete(prior);
-    if (s.path !== prior.path && paths.has(s.path)) rows.push(`Reordered ${prior.path} → ${s.path}`);
+    // Only inversions in the sequence of matching entries indicate a reorder.
+    // A splice can change every path in the suffix without changing its order.
+    const match = /^(.*)\[(\d+)\]$/.exec(prior.path);
+    if (match?.[1]) {
+      const section = match[1];
+      const index = Number(match[2]);
+      const highest = lastIndex.get(section) ?? -1;
+      if (index < highest && prior.path !== s.path) rows.push(`Reordered ${prior.path} → ${s.path}`);
+      lastIndex.set(section, Math.max(index, highest));
+    }
   }
   const byId = new Map<string, Segment[]>();
   for (const s of pending) {

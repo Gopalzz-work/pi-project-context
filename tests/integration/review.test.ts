@@ -69,7 +69,7 @@ async function drive({ cli, cwd, env, wire }: Host, messages: string[], answer?:
 }
 
 interface Scenario {
-  target?: 'missing' | 'overridden';
+  target?: 'missing' | 'overridden' | 'malformed';
   message?: string;
   reply?: string;
   decision?: 'yes' | 'cancel' | 'stale';
@@ -92,9 +92,9 @@ async function review({ target, message = invoke, reply = proposal, decision, re
       const project = join(host.cwd, '.pi');
       mkdirSync(project);
       const file = join(project, 'mcp.json');
-      const existing = '{"mcpServers":{"sample":{"exposure":"codemode"}}}';
+      const existing = target === 'malformed' ? '{"mcpServers":[]}' : '{"mcpServers":{"sample":{"exposure":"codemode"}}}';
       const concurrent = '{"mcpServers":{"other":{"command":"node","enabled":false}}}\n';
-      if (target === 'overridden') writeFileSync(file, existing);
+      if (target === 'overridden' || target === 'malformed') writeFileSync(file, existing);
       const messages = replay ? [message, message] : [message];
       host.wire.replies.push(...messages.map(() => reply));
       await drive(host, messages, decision ? () => {
@@ -110,7 +110,7 @@ async function review({ target, message = invoke, reply = proposal, decision, re
         await host.run([host.cli, '--approve', '--no-session', '--model', 'offline/probe', '-p', 'test']);
         expect(http.counts.requests).toBe(before);
       } else if (decision === 'stale') expect(read(file) === concurrent).toBe(true);
-      else if (target === 'overridden') expect(read(file) === existing).toBe(true);
+      else if (target === 'overridden' || target === 'malformed') expect(read(file) === existing).toBe(true);
       else expect(existsSync(file)).toBe(false);
       expect(read(inherited) === original).toBe(true);
       for (const name of ['settings.json', 'project-context.json']) expect(existsSync(join(project, name))).toBe(false);
@@ -149,6 +149,9 @@ test('review refuses a different selection from the model',
 
 test('review refuses a server with an existing project override',
   () => review({ target: 'overridden' }), 50_000);
+
+test('review refuses a proposal when project mcpServers is an array',
+  () => review({ target: 'malformed' }), 50_000);
 
 test('review refuses a missing inherited server',
   () => review({ target: 'missing' }), 50_000);

@@ -141,10 +141,11 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
     const result = comparable && baseline && next ?
       `Observed MCP declarations: ${(next.categories['MCP declarations'] ?? 0) - (baseline.categories['MCP declarations'] ?? 0)} estimated tokens. Not proof of causation.` :
       'Observed: not comparable · missing, partial or incompatible baseline.';
-    const title = ['Prediction: fewer MCP connections after restart. Token effect unknown.', result,
+    const prediction = rows.length ? 'Prediction: fewer MCP connections after restart. Token effect unknown.' :
+      'No disabled project servers. No connection reduction predicted.';
+    const title = [prediction, result,
       'No credit for messages, discovery results or history. Declaration absence does not prove disconnection.',
       'Check /mcp for active connections. No raw approval record survives restart.'];
-    if (!rows.length) title.push('No disabled project servers. Activation unverified.');
     await ctx.ui.select(title.join('\n'), ['Cancel', ...rows]);
   }
   async function manage(ctx: ExtensionContext) {

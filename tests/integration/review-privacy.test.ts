@@ -9,6 +9,12 @@ const marker = 'synthetic-value-54';
 
 for (const [label, entry] of Object.entries({
   apiToken: { apiToken: marker },
+  auth: { auth: marker },
+  'environment container': { serverEnv: { value: marker } },
+  passphrase: { passphrase: marker },
+  'passphrase assignment': { text: `passphrase=${marker}` },
+  'passphrase option': { text: `client --passphrase ${marker}` },
+  'nested auth': { arguments: JSON.stringify({ auth: marker }) },
   'client secret flag': { text: `client --client-secret ${marker}` },
   'bearer token flag': { text: `client --bearer-token ${marker}` },
   'nested headers': { arguments: JSON.stringify({ body: JSON.stringify({ headers: { Custom: marker } }) }) },
@@ -27,6 +33,7 @@ for (const [label, entry] of Object.entries({
 
 for (const [label, server] of Object.entries({
   'command argument': { command: 'node', args: ['--token', marker] },
+  'passphrase option': { command: 'node', args: ['--passphrase', marker] },
   'client secret option': { command: 'node', args: ['--client-secret', marker] },
   'bearer token option': { command: 'node', args: ['--bearer-token', marker] },
   'URL password alias': { url: `http://127.0.0.1:8080/mcp?pwd=${marker}` },

@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { inert, mask, object } from './capture.ts';
+import { inert, mask, object, privateField } from './capture.ts';
 import { checkCredentials, validateMcp, validateSettings } from './validation.ts';
 import { readConfig, validModelId } from './preferences.ts';
 
@@ -37,7 +37,8 @@ export function projectModel(cwd: string, trusted: boolean) {
 }
 
 export function display(value: unknown) {
-  return value === undefined ? 'not set' : mask(JSON.stringify(value));
+  if (value === undefined) return 'not set';
+  return mask(JSON.stringify(value, (name, entry) => privateField(name) ? '[masked]' : entry));
 }
 
 function diff(before: Document, after: Document, path = ''): string[] {
@@ -47,7 +48,7 @@ function diff(before: Document, after: Document, path = ''): string[] {
     const right = Object.hasOwn(after, key) ? after[key] : undefined;
     if (JSON.stringify(left) === JSON.stringify(right)) continue;
     const name = `${path}/${mask(key.replaceAll('~', '~0').replaceAll('/', '~1'))}`;
-    if (/secret|auth|headers|env|password|token$|apiKey|^args$/i.test(key)) changes.push(`${name}: [masked change]`);
+    if (privateField(key)) changes.push(`${name}: [masked change]`);
     else if (object(left) || object(right)) {
       const nested = diff(object(left) ? left : {}, object(right) ? right : {}, name);
       changes.push(...(nested.length ? nested : [`${name}: ${display(left)} → ${display(right)}`]));
@@ -76,6 +77,8 @@ export function openProject(cwd: string, agent: string, trusted: () => boolean) 
   }
   const settings = load('settings.json');
   const mcp = load('mcp.json');
+  // All editors, including migration and recommendation review, require a valid base map.
+  if ('mcpServers' in mcp.data && !object(mcp.data['mcpServers'])) throw new Error('Invalid server map');
   const context = load('project-context.json');
   const documents = [settings, mcp, context];
   function plan() {

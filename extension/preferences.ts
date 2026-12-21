@@ -124,6 +124,8 @@ export function preferences(agent: string, cwd: string) {
   const saved = state.choices;
   return {
     root, saved,
+    get exists() { return revision !== undefined; },
+    isCurrent() { return readConfig(file) === revision; },
     get compactionModel() { return state.compactionModel; },
     get managed(): Managed[] { return state.managed; },
     save(choices: Choices, compactionModel?: string, startup?: StartupPlan) {

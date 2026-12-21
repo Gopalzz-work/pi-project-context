@@ -19,7 +19,7 @@ const normalize = (path: string) => path.replaceAll('\\', '/').toLowerCase();
 
 type Host = Parameters<Parameters<typeof withHost>[0]>[0];
 
-function setup({ cwd, agent, env, cli, wire }: Host, url: string, preferences: object) {
+function setup({ cwd, agent, env, cli, wire }: Host, url: string, preferences: object, enabledModels?: string[]) {
   installPlain(agent);
   mkdirSync(join(cwd, '.git'));
   mkdirSync(join(agent, 'pi-context'));
@@ -37,13 +37,14 @@ function setup({ cwd, agent, env, cli, wire }: Host, url: string, preferences: o
     writeFileSync(source, expectedSource);
   }
   writeFileSync(globalMcp, servers);
-  writeFileSync(globalSettings, '{"quietStartup":true}');
+  const settings = JSON.stringify({ quietStartup: true, enabledModels });
+  writeFileSync(globalSettings, settings);
   const folder = join(nested, '.pi');
   async function run(answers: Answer[], beforeAnswer?: (dialog: Dialog) => void, trusted = true, command = '/context migrate') {
     const { text } = await drive(nested, env, answers, false, cli, command, false, trusted, beforeAnswer);
     expect(read(source) === expectedSource).toBe(true);
     expect(read(globalMcp) === servers).toBe(true);
-    expect(read(globalSettings) === '{"quietStartup":true}').toBe(true);
+    expect(read(globalSettings) === settings).toBe(true);
     expect(existsSync(join(cwd, '.pi'))).toBe(false);
     expect(existsSync(join(folder, 'settings.json'))).toBe(false);
     expect(wire.requests.length).toBe(0);
@@ -52,10 +53,10 @@ function setup({ cwd, agent, env, cli, wire }: Host, url: string, preferences: o
   return { run, changeSource, folder, nested, mcp: join(folder, 'mcp.json'), context: join(folder, 'project-context.json') };
 }
 
-async function project(check: (fixture: ReturnType<typeof setup>) => Promise<void>, preferences: object = defaults) {
+async function project(check: (fixture: ReturnType<typeof setup>) => Promise<void>, preferences: object = defaults, enabledModels?: string[]) {
   const server = mcpServer();
   try {
-    await withHost(host => check(setup(host, server.url, preferences)));
+    await withHost(host => check(setup(host, server.url, preferences, enabledModels)));
   } finally {
     server.close();
   }
@@ -148,6 +149,24 @@ test('an unavailable model cannot migrate with a verified server', async () => {
     expect(existsSync(context)).toBe(false);
     expect(JSON.parse(read(mcp))).toEqual({ mcpServers: { sample: { enabled: false } } });
   }, { ...defaults, compactionModel: 'offline/unavailable' });
+}, 90_000);
+
+test('migration excludes an available model outside the active model scope', async () => {
+  await project(async ({ run, folder }) => {
+    // Check that Pi applied the scope to the session model picker.
+    await run(['Session', 'Back'], ({ options }) => {
+      if (options.includes('Back')) {
+        expect(options).toContain('offline/probe');
+        expect(options).not.toContain(model.compactionModel);
+      }
+    }, true, '/context compaction');
+    const report = await run(['Cancel'], ({ options }) => {
+      expect(options.some(option => option.startsWith('MCP sample'))).toBe(true);
+      expect(options.some(option => option.startsWith('Compaction model'))).toBe(false);
+    });
+    expect(/unsupported[^\n]*model/i.test(report)).toBe(true);
+    expect(existsSync(folder)).toBe(false);
+  }, defaults, ['offline/probe']);
 }, 90_000);
 
 test('a concurrent legacy edit invalidates the selected model and server', async () => {

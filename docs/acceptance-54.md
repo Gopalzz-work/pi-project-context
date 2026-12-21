@@ -5,9 +5,9 @@ The numbers refer to the [44 stories in #26](https://github.com/Gopalzz-work/pi-
 ## Integration checks · 2026-12-21
 
 Code and tests: `bcba6e3` on `integration/26`. Base: `bf16c70`. Synthetic data only.
-No release, push or remote workflow run. See [migration](compatibility.md) before changing versions.
+The local checks did not include a release, push or remote workflow run. See [migration](compatibility.md) before changing versions.
 
-| Check | Result |
+| Local check | Result |
 | --- | --- |
 | Windows · Node 26.15.1 · Pi 1.10.0 · Bun 1.5.0 | 150 passed, 0 failed, 0 skipped. 29 files, 4,000 assertions. |
 | Ubuntu 26.04 WSL · Node 26.15.1 · Pi 1.10.0 · Bun 1.4.4 | 150 passed, 0 failed, 0 skipped. 29 files, 4,000 assertions. Used a disposable copy of the installed Pi host. |
@@ -22,9 +22,12 @@ The suites also include the no-overhead replay, endpoint controls, schema parity
 nested credential cases and checks against a changed or restored project after capture.
 Earlier runs during an edit mixed two module revisions. The table uses only fresh processes on the final code.
 
-**Pending:** Linux-native TypeScript, Oxlint and actionlint were unavailable in the WSL environment.
-Run the [verification commands](verification.md) on a provisioned Linux host. Do not infer a Linux static-check pass
-from the Windows result. No live provider, live OAuth or untested Pi version is certified.
+TypeScript, Oxlint and actionlint were unavailable in the local WSL environment.
+
+**CI at `69cf36f`:** [Run 50860511281](https://github.com/Gopalzz-work/pi-project-context/actions/runs/50860511281) passed all 150 integration tests on each runner: Ubuntu 24.04 and Windows 2025.
+TypeScript and Oxlint passed on both runners. The separate Linux actionlint job passed.
+
+No live provider, live OAuth or untested Pi version is certified.
 
 ## Focused regression evidence
 

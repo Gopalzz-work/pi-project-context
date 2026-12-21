@@ -2,7 +2,9 @@
 
 > Follow-up on integration/26: 4 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
 
-At `51c370b`, run `bun test tests/integration/aggregate.test.ts` on Windows.
+To reproduce the initial results, use a disposable copy of the code at `51c370b`.
+Copy `tests/integration/aggregate.test.ts` from `41635c4` to the same path in that copy.
+Run `bun test tests/integration/aggregate.test.ts` on Windows.
 The fixture uses Pi 1.10.0, disposable projects and a synthetic loopback provider.
 
 - PASS: With persistence off by default, two user turns made two requests.

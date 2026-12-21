@@ -62,6 +62,15 @@ function reportText(view: Awaited<ReturnType<typeof drive>>) {
   return report;
 }
 
+test('the report does not predict fewer connections without a disabled server', async () => {
+  await scenario('direct', async ({ cwd, env, cli, wire }) => {
+    const view = await drive(cwd, env, ['Optimization report', 'Cancel'], false, cli, '/context diff', false, true);
+    expect(view.text.includes('No disabled project servers')).toBe(true);
+    expect(/fewer.*connections/i.test(view.text)).toBe(false);
+    expect(wire.requests.length).toBe(0);
+  });
+}, 90_000);
+
 test('Optimization report checks a direct declaration after restart without local history', async () => {
   await scenario('direct', async (host, counts) => {
     const { cwd, env, cli, wire, agent } = host;

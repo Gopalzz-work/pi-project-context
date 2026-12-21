@@ -64,6 +64,22 @@ test('a retained discovery result is not a new declaration', async () => {
   expect(/discovery|declaration/i.test(removed)).toBe(false);
 });
 
+test('inserting or removing an entry preserves the relative order of surviving messages', async () => {
+  const pair = [{ role: 'user', content: 'one' }, { role: 'assistant', content: 'two' }];
+  const longer = { input: [{ role: 'system', content: 'before' }, ...pair] };
+  for (const summary of [await diff({ input: pair }, longer), await diff(longer, { input: pair })]) {
+    expect(/reordered/i.test(summary)).toBe(false);
+    expect(/added|removed/i.test(summary)).toBe(true);
+  }
+});
+
+test('a reversed list does not report its stationary middle entry as moved', async () => {
+  const input = ['one', 'two', 'three'].map(content => ({ role: 'user', content }));
+  const summary = await diff({ input }, { input: input.toReversed() });
+  expect(/reordered/i.test(summary)).toBe(true);
+  expect(summary.includes('input[1] → input[1]')).toBe(false);
+});
+
 test('a change in message order is not a change in content', async () => {
   const first = { role: 'user', content: marker + 'A' };
   const second = { role: 'user', content: marker + 'B' };

@@ -1,7 +1,10 @@
 # Provider usage checks (#42)
 
 Windows, Pi 1.10.0, synthetic OpenAI Responses on loopback, offline/probe.
-Run `bun test tests/integration/usage.test.ts`. All five cases passed.
+Run `bun test tests/integration/usage.test.ts`. The five original cases passed locally on Windows.
+[CI at `69cf36f`](acceptance-54.md) also passed those cases on Ubuntu 24.04.
+A subsequent Chat Completions case checks normalized zero counters. Pi can substitute zero for missing usage.
+The UI marks these counters as normalized rather than proof of a provider report.
 
 | Scenario | Requests | Observed result |
 | --- | ---: | --- |
@@ -12,4 +15,4 @@ Run `bun test tests/integration/usage.test.ts`. All five cases passed.
 | Chat, manual compaction, new session | 2 | Chat totals remain after compaction. The new session has no response rows or known totals. |
 
 Each view closed with Cancel. Request counts include only chat, retry and summary calls.
-The checks do not establish usage for other adapters, automatic compaction, resumed sessions or Linux.
+The checks do not establish usage for other adapters, automatic compaction or resumed sessions.

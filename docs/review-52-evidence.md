@@ -2,7 +2,9 @@
 
 > Follow-up on integration/26: 11 focused cases passed on Windows and Ubuntu WSL. The initial results below describe earlier revisions.
 
-Base: `integration/26` at `6083497`. Run `bun test tests/integration/review.test.ts` on Windows with Pi 1.10.0.
+To reproduce the initial results, use a disposable copy of `integration/26` at `6083497`.
+Copy `tests/integration/review.test.ts` from `8333016` to the same path in that copy.
+Run `bun test tests/integration/review.test.ts` on Windows with Pi 1.10.0.
 
 The test uses the production extension and the repository's `project-trim` skill. Each case uses a disposable Pi home and project. Both the model and the HTTP MCP server use loopback. The test counts model requests. It does not compare or print request bodies.
 

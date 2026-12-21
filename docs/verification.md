@@ -29,7 +29,8 @@ Review [the native matrix](advanced-50-evidence.md), [transport evidence](transp
 
 ## Interactive check before release
 
-Use a disposable Pi 1.10.0 agent directory, synthetic settings and loopback endpoints only.
+Start Pi 1.10.0 in a disposable, trusted project directory. Step 4 writes project settings there.
+Use a separate disposable agent directory, synthetic settings and loopback endpoints only.
 Load one copy of `extension/index.ts`. Repeat on Windows and Linux.
 
 1. Open `/context` before chat. Check the unknown and empty states. Resize and change theme.

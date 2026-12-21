@@ -83,6 +83,21 @@ test('declining the preview discards the edited scalar without creating project 
   });
 }, 90_000);
 
+for (const [key, invalid] of [['editorPaddingX', '4'], ['fullscreenWheelScrollLines', '101']] as const) {
+  test(`visual settings reject ${key} ${invalid} before preview and keep the original value`, async () => {
+    await withHost(async host => {
+      const original = { [key]: 2 };
+      const ui = editor(host, {}, original);
+      const text = await ui.open(key, 'Edit', invalid, 'Cancel');
+      const row = key + ' · inherited ';
+      const beforeMenu = text.slice(0, text.lastIndexOf(row));
+      expect(/invalid|out of range|must be|maximum/i.test(beforeMenu)).toBe(true);
+      expect(text.slice(text.lastIndexOf(row)).split(' · loaded')[0]).toContain(' · project 2 · effective 2');
+      expect(ui.read()).toEqual(original);
+    });
+  }, 90_000);
+}
+
 test('Pi rejects a negative compaction reserve without writing project settings', async () => {
   await withHost(async host => {
     const ui = editor(host, {});

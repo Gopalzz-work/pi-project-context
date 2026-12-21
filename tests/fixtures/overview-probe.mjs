@@ -5,6 +5,11 @@ import { stripVTControlCharacters } from 'node:util';
 const { createAgentSession, DefaultResourceLoader, initTheme, ModelRuntime, SessionManager } =
   await import(process.env.PROBE_SDK);
 const { theme } = await import(new URL('./modes/interactive/theme/theme.js', process.env.PROBE_SDK));
+const { KeybindingsManager } = await import(new URL('./core/keybindings.js', process.env.PROBE_SDK));
+const defaults = new KeybindingsManager();
+const custom = new KeybindingsManager({
+  'tui.select.down': 'd', 'tui.select.up': 'u', 'tui.select.confirm': 'y', 'tui.select.cancel': 'q',
+});
 initTheme('dark');
 const [, , file, ...extensions] = process.argv;
 const modelRuntime = await ModelRuntime.create();
@@ -38,7 +43,8 @@ const uiContext = {
     const tui = { terminal: { rows: 48, columns: 120 }, requestRender() {} };
     let closed = false;
     let result;
-    const view = await factory(tui, theme, undefined, value => { closed = true; result = value; });
+    const keys = stage === 'custom' ? custom : defaults;
+    const view = await factory(tui, theme, keys, value => { closed = true; result = value; });
     function screen() {
       const { rows, columns } = tui.terminal;
       const raw = view.render(columns);
@@ -63,7 +69,7 @@ const uiContext = {
       check(false, 'keyboard selection');
       view.handleInput('\x1b');
     }
-    step({ screen, resize, choose, press: key => view.handleInput(key) });
+    step({ screen, resize, choose, press: key => view.handleInput(key), completedWith: value => closed && result === value });
     check(closed, 'picker closed');
     return result;
   },
@@ -119,6 +125,20 @@ try {
     check(!pending.length, 'missing inspector');
   }
   await visit('empty', overview);
+  await visit('custom', ({ screen, press, completedWith }) => {
+    const first = screen().active;
+    press('d');
+    check(screen().active !== first, 'custom down');
+    press('u');
+    check(screen().active === first, 'custom up');
+    for (let i = 0; i < 32 && screen().active !== 'Cancel'; i++) press('d');
+    press('y');
+    check(completedWith('Cancel'), 'custom confirm');
+  });
+  await visit('custom', ({ press, completedWith }) => {
+    press('q');
+    check(completedWith(undefined), 'custom cancel');
+  });
   await session.prompt('small turn');
   const dark = theme.fg('accent', 'focus');
   initTheme('light');

@@ -72,6 +72,7 @@ async function drive({ cli, cwd, env, wire }: Host, message: string, scenario: S
   } finally {
     clearTimeout(timer);
     if (child.exitCode === null) child.kill();
+    await child.exited;
   }
 }
 

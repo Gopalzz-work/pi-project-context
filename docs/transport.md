@@ -20,4 +20,4 @@ The synthetic error marker from the 429 and 400 response headers and bodies did 
 
 A prepared value can differ from the serialized value. An HTTP status does not verify the request body.
 The timeout and serialization failure produced no status, but only the timeout reached the server.
-The reference test checks labels only. It does not exercise WebSocket, compaction, auxiliary calls or server-side cache retrieval.
+The incremental-input test checks the inspector labels and verifies that the loopback server received `previous_response_id`. It does not exercise WebSocket, compaction, auxiliary calls or server-side cache retrieval.

@@ -42,9 +42,11 @@ Run the [local lint and type checks](verification.md), then:
 bun test tests/integration/native-contract.test.ts tests/integration/advanced.test.ts
 ```
 
-Result: 12 passed, 0 failed. The evidence host rejects a simulated Pi 1.10.1 manifest.
+Local Windows result: 12 passed, 0 failed. The evidence host rejects a simulated Pi 1.10.1 manifest.
 This tests the host version gate, not extension behavior on another Pi release. All other versions remain unverified.
 
 The tests validate whole-document resets and selected visual resets, not individual reset and restart effects for every field.
-They do not prove preservation of unknown nested fields after a parent replacement, all combinations of options, interactive terminal rendering or Linux behavior.
+These tests do not cover all option combinations or interactive terminal rendering.
+They do not show whether unknown nested fields survive a parent replacement.
+[CI at `69cf36f`](acceptance-54.md) also ran both test files on Ubuntu 24.04.
 A saved value does not prove runtime activation. This is not a claim of full native support.

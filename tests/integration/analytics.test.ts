@@ -84,7 +84,10 @@ test('manual compaction adds one boundary and invalidates the previous distance 
     wire.check();
     expect(result.text.includes('Kept boundary')).toBe(true);
     expect(wire.requests.map(r => r.model)).toEqual(['probe', 'summary', 'probe']);
-    const title = result.menus.at(-1)?.title;
+    const menu = result.menus.at(-1);
+    expect(menu?.options).toEqual(['Session', 'Project', 'Clear session override', 'Cancel']);
+    const title = menu?.title;
+    expect(/retained boundary \S+/i.test(title ?? '')).toBe(true);
     expect(title?.includes('Effective: offline/summary · session')).toBe(true);
     expect(title?.includes('Compactions 1')).toBe(true);
     expect(/Distance (?:unknown|unavailable|\?)/i.test(title ?? '')).toBe(true);

@@ -16,12 +16,14 @@ export function usage(pi: ExtensionAPI) {
   const totals = fields.map(() => 0);
   const recorded = fields.map(() => 0);
   let replies = 0;
+  let includesNormalized = false;
   const rows: string[] = [];
   function reset() {
     pending = undefined;
     totals.fill(0);
     recorded.fill(0);
     replies = 0;
+    includesNormalized = false;
     rows.length = 0;
   }
   pi.on('session_start', reset);
@@ -42,8 +44,11 @@ export function usage(pi: ExtensionAPI) {
     const message = event.message;
     if (message.role !== 'assistant') return;
     const normalized = message.usage;
+    const incomplete = message.stopReason === 'error' || message.stopReason === 'aborted';
     const values = pending ?? [normalized.input, normalized.output, normalized.cacheRead, normalized.cacheWrite]
-      .map(n => n > 0 ? count(n) : undefined);
+      .map(n => incomplete && n === 0 ? undefined : count(n));
+    const fallback = pending === undefined && values.some(n => n !== undefined);
+    includesNormalized ||= fallback;
     pending = undefined;
     replies++;
     fields.forEach((_, i) => {
@@ -52,13 +57,14 @@ export function usage(pi: ExtensionAPI) {
       totals[i] = (totals[i] ?? 0) + n;
       recorded[i] = (recorded[i] ?? 0) + 1;
     });
-    rows.unshift(`#${replies} · ${describe(values)}`);
+    rows.unshift(`#${replies} · ${describe(values)}${fallback ? ' · Pi-normalized' : ''}`);
     if (rows.length > 100) rows.pop();
   });
   return async (ctx: ExtensionContext) => {
     const total = totals.map((n, i) => recorded[i] ? n : undefined);
     const partial = recorded.some(n => n !== replies) ? ' · partial' : '';
-    const title = ['Reported usage · not current occupancy', `Session since load · ${replies} replies${partial}`,
+    const source = includesNormalized ? 'Includes Pi-normalized usage. Zero can mean unreported.' : 'Reported usage';
+    const title = [source + ' · not current occupancy', `Session since load · ${replies} replies${partial}`,
       describe(total), 'Input excludes known cache reads. Do not add overlapping counts.',
       'Last 100 assistant replies only. Compaction and auxiliary usage unavailable.'].join('\n');
     return pick(ctx, title, ['Cancel', 'Back', ...rows]);

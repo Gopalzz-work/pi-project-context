@@ -245,11 +245,25 @@ test('invalid nested values, transport conflicts and global-only fields cannot p
     { terminal: { images: true } }, { editorPaddingX: 4 }, { fullscreenWheelScrollLines: 101 }, { skills: {} },
   ]) expect(() => validateSettings(invalid, {})).toThrow();
   for (const invalid of [
+    { url, timeoutt: 42 }, { command: 'node', argz: [] }, { url, oauth: { clientIdent: 'example' } },
     { url, command: 'node' }, { url, auth: { provider: 'offline' } }, { command: ' ' }, { enabled: false },
     { url, oauth: { callbackPort: 1, callbackUrl: 'http://localhost:2/callback' } },
     { url, oauth: { clientRegistration: 'cimd', clientName: 'sample' } }, { url, timeout: 0 },
     { command: 'node', toolExposure: { '*': 'future' } }, { url, protocol: 'future' },
   ]) expect(() => validateMcp({ mcpServers: { sample: invalid } }, {}, {})).toThrow();
+});
+
+test('OAuth metadata cannot embed credentials in the authority or query', () => {
+  for (const authServerMetadataUrl of [
+    'https://user:synthetic@example.invalid/meta',
+    'https://example.invalid/meta?token=synthetic',
+    'https://example.invalid/meta?%61pi_key=synthetic',
+    'https://example.invalid/meta?passphrase=synthetic',
+  ]) {
+    const server = { url, oauth: { authServerMetadataUrl } };
+    expect(() => validateMcp({ mcpServers: { sample: server } }, {}, {})).toThrow();
+  }
+  validateMcp({ mcpServers: { sample: { url, oauth: { authServerMetadataUrl: 'https://example.invalid/meta?tenant=one' } } } }, {}, {});
 });
 
 test('Pi 1.10.0 settings and MCP contracts have no unclassified fields', async () => {

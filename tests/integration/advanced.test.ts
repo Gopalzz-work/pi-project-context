@@ -103,12 +103,14 @@ for (const name of ['settings', 'mcp'] as const) {
         { compaction: { reserveTokens: -1 } }, { defaultProjectTrust: 'always' },
       ] : [
         { mcpServers: { bad: { command: 'node', url } } }, { mcpServers: { bad: { url, auth: { provider: 'offline' } } } },
+        { mcpServers: { bad: { url, oauth: { authServerMetadataUrl: 'https://example.invalid/?token=synthetic' } } } },
+        { mcpServers: { bad: { url, timeoutt: 1 } } }, { autoEnableCodemod: false },
       ];
-      const result = await ui.open([{}, valid, valid, valid, valid],
+      const result = await ui.open([{}, valid, ...invalid.map(() => valid), valid],
         'Advanced JSON', JSON.stringify(valid), 'Advanced JSON', '{',
-        'Advanced JSON', JSON.stringify(invalid[0]), 'Advanced JSON', JSON.stringify(invalid[1]),
+        ...invalid.flatMap(value => ['Advanced JSON', JSON.stringify(value)]),
         'Advanced JSON', JSON.stringify(valid), 'Cancel');
-      expect(result.text.match(/Invalid/g)?.length).toBeGreaterThanOrEqual(3);
+      expect(result.text.match(/Invalid/g)?.length).toBeGreaterThanOrEqual(1 + invalid.length);
       expect(result.confirmations.length).toBe(0);
       ui.check();
     });

@@ -22,6 +22,27 @@ async function launch({ cli, run }: Host) {
   await run([cli, '--approve', '--no-session', '--model', 'offline/probe', '-p', 'test']);
 }
 
+for (const field of ['env', 'headers']) {
+  for (const reference of ['${TOKEN}', '$1']) {
+    test(`visual MCP rejects ${reference} in ${field} before preview`, async () => {
+      await withHost(async host => {
+        installPlain(host.agent);
+        mkdirSync(join(host.cwd, '.pi'));
+        const file = join(host.cwd, '.pi/mcp.json');
+        const connection = field === 'env' ? { command: 'node' } : { url: 'http://127.0.0.1:1/mcp' };
+        const original = JSON.stringify({ mcpServers: { sample: { ...connection, enabled: false } } });
+        writeFileSync(file, original);
+        const text = await edit(host, 'Server sample', 'Edit', field, 'Add key', 'SAMPLE',
+          'Edit', reference, 'Back', 'Back', 'Cancel');
+        expect(/use an environment reference|invalid|must be|use \$/i.test(text)).toBe(true);
+        // The key appears in the editor title, but must not appear in the next menu.
+        expect(text.match(/SAMPLE · masked/g)).toHaveLength(1);
+        expect(read(file)).toBe(original);
+      });
+    }, 90_000);
+  }
+}
+
 test('Disable and Reset change HTTP startup without copying inherited headers', async () => {
   const http = mcpServer();
   try {

@@ -1,9 +1,14 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 
 const limit = 128 * 1024;
-const sensitive = /authorization|headers?|cookie|passw(?:or)?d|secret|credentials?|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|private[-_ ]?key|(?:api|id|auth|session|bearer)[-_ ]?token|^token$|^env$|^pwd$/i;
+const sensitive = /authorization|headers?|cookie|passw(?:or)?d|passphrase|secret|credentials?|(?:api|private)[-_ ]?key|(?:access|refresh|api|id|auth|session|bearer)[-_ ]?token|env$|^(?:token|pwd|auth)$/i;
 
-export const credentialFlag = /(?:^|[\s"',[])(?:--?[\w-]*(?:passw(?:or)?d|pwd|token|secret|credentials?|auth(?:orization)?|cookie|api[-_]?key|private[-_]?key|header)|-[puH])(?:$|[\s="'\],])/i;
+// A project preview also hides whole credential containers and command arguments.
+export function privateField(key: string) {
+  return sensitive.test(key) || /auth|env|token$|^args$/i.test(key);
+}
+
+export const credentialFlag = /(?:^|[\s"',[])(?:--?[\w-]*(?:passw(?:or)?d|passphrase|pwd|token|secret|credentials?|auth(?:orization)?|cookie|api[-_]?key|private[-_]?key|header)|-[puH])(?:$|[\s="'\],])/i;
 
 export function inert(text: string) {
   return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ');
@@ -12,10 +17,10 @@ export function inert(text: string) {
 export function mask(text: string) {
   const clean = inert(text).replace(/\b(?:bearer|basic)\s+[^\s"',}]+/gi, '[redacted]');
   const decoded = clean.replaceAll('\\', '');
-  if (credentialFlag.test(decoded) || /["'](?:headers?|env)["']\s*:/i.test(decoded)) return '[redacted]';
+  if (credentialFlag.test(decoded) || /["'](?:headers?|[\w-]*env|auth)["']\s*:/i.test(decoded)) return '[redacted]';
   // A nested JSON string, a shell assignment or a multi-line key can span fields.
   // Discard the whole string rather than guessing where the credential ends.
-  if (/-----BEGIN .*PRIVATE KEY|(?:password|passwd|pwd|secret|authorization|credential|token|api[-_ ]?key|cookie)[\w-]*["']?\s*[:=]|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{6,}|:\/\/[^/\s]+@|[?&](?:key|sig)=/i.test(decoded)) return '[redacted]';
+  if (/-----BEGIN .*PRIVATE KEY|(?:password|passwd|passphrase|pwd|secret|authorization|credential|token|(?:api|private)[-_ ]?key|cookie)[\w-]*["']?\s*[:=]|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{6,}|:\/\/[^/\s]+@|[?&](?:key|sig)=/i.test(decoded)) return '[redacted]';
   return clean;
 }
 

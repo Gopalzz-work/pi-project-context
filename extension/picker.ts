@@ -1,22 +1,31 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { matchesKey, truncateToWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
+import { truncateToWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { inert } from './capture.ts';
 
 export function pick(ctx: ExtensionContext, title: string, options: string[], index = 0) {
   if (ctx.mode !== 'tui') return ctx.ui.select(title, options);
-  return ctx.ui.custom<string | undefined>((tui, theme, _keys, done) => {
+  return ctx.ui.custom<string | undefined>((tui, theme, keys, done) => {
+    const up = keys.getKeys('tui.select.up')[0] ?? '';
+    const down = keys.getKeys('tui.select.down')[0] ?? '';
+    const confirm = keys.getKeys('tui.select.confirm')[0] ?? '';
+    const cancel = keys.getKeys('tui.select.cancel')[0] ?? '';
+    const move = up === 'up' && down === 'down' ? '↑↓' : `${up}/${down}`;
+    const enter = confirm === 'enter' ? 'Enter' : confirm;
+    const back = cancel === 'escape' ? 'Esc' : cancel;
     let focus = Math.max(0, Math.min(options.length - 1, index));
     let height = 1;
     return {
       invalidate() {},
       handleInput(data) {
-        if (matchesKey(data, 'escape')) return done(undefined);
-        if (matchesKey(data, 'enter') || data === '\n') return done(options[focus]);
-        if (matchesKey(data, 'up') || data === 'k') focus--;
-        if (matchesKey(data, 'down') || data === 'j') focus++;
-        if (matchesKey(data, 'pageUp')) focus -= height;
-        if (matchesKey(data, 'pageDown')) focus += height;
-        if (data === '/' && options.includes('Search')) return done('Search');
+        if (keys.matches(data, 'tui.select.cancel')) return done(undefined);
+        if (keys.matches(data, 'tui.select.confirm')) return done(options[focus]);
+        if (keys.matches(data, 'tui.select.up')) focus--;
+        else if (keys.matches(data, 'tui.select.down')) focus++;
+        else if (keys.matches(data, 'tui.select.pageUp')) focus -= height;
+        else if (keys.matches(data, 'tui.select.pageDown')) focus += height;
+        else if (data === '/' && options.includes('Search')) return done('Search');
+        else if (data === 'k') focus--;
+        else if (data === 'j') focus++;
         focus = Math.max(0, Math.min(options.length - 1, focus));
         tui.requestRender();
       },
@@ -30,7 +39,7 @@ export function pick(ctx: ExtensionContext, title: string, options: string[], in
           const text = truncateToWidth((active ? '> ' : '  ') + inert(label), width);
           return active ? theme.fg('accent', text) : text;
         });
-        const help = width < 34 ? '↑↓ Enter Esc' : '↑↓ move · Enter select · Esc back';
+        const help = width < 34 ? `${move} ${enter} ${back}` : `${move} move · ${enter} select · ${back} back`;
         return [...header, ...rows, truncateToWidth(help + ' · ' + (focus + 1) + '/' + options.length, width)];
       },
     };
