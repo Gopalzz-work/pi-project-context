@@ -4,6 +4,7 @@ import { inert, object } from './capture.ts';
 import { settingsSchema, mcpSchema, type Schema } from './schema.ts';
 import { accepts, alternatives, dynamic, fields, serverPath, writable } from './validation.ts';
 import { pick } from './picker.ts';
+import { advanced } from './advanced.ts';
 
 export function draft(ctx: ExtensionContext) {
   if (!ctx.isProjectTrusted()) {
@@ -158,12 +159,13 @@ export async function settings(pi: ExtensionAPI, ctx: ExtensionContext, resource
   let focus = 0;
   for (;;) {
     const labels = keys.map(key => describe(scope, key, '$.' + key));
-    const choice = await pick(ctx, `${inert(project.folder)}/settings.json\n${note}`, ['Preview', 'Cancel', ...labels], focus);
+    const choice = await pick(ctx, `${inert(project.folder)}/settings.json\n${note}`, ['Preview', 'Cancel', 'Advanced JSON', ...labels], focus);
+    if (choice === 'Advanced JSON') { await advanced(ctx, project, 'settings'); continue; }
     if (!choice || choice === 'Cancel') return;
     if (choice === 'Preview') return confirmDraft(ctx, project);
     const key = keys[labels.indexOf(choice)];
     if (!key) return;
-    focus = labels.indexOf(choice) + 2;
+    focus = labels.indexOf(choice) + 3;
     await field(ctx, scope, key, '$.' + key);
   }
 }
@@ -172,13 +174,18 @@ export async function mcp(pi: ExtensionAPI, ctx: ExtensionContext) {
   const project = draft(ctx);
   if (!project) return;
   const inherited = map(project.servers['mcpServers']);
-  const servers = map(project.mcp['mcpServers']);
+  let servers = map(project.mcp['mcpServers']);
   const loaded = new Set(pi.getMcpServers().map(s => s.name));
   const title = `${inert(project.folder)}/mcp.json · restart required\nA replacement MCP extension or --no-mcp can bypass this configuration.`;
   for (;;) {
     const names = [...new Set([...Object.keys(inherited), ...Object.keys(servers)])].filter(safeKey);
     const labels = names.map(n => `Server ${n} · ${Object.hasOwn(servers, n) ? 'project' : 'inherited'} · ${loaded.has(n) ? 'listed' : 'not listed'}`);
-    const action = await pick(ctx, title, ['Add HTTP', 'Add stdio', 'autoEnableCodemode', 'Preview', 'Cancel', ...labels]);
+    const action = await pick(ctx, title, ['Add HTTP', 'Add stdio', 'autoEnableCodemode', 'Preview', 'Cancel', 'Advanced JSON', ...labels]);
+    if (action === 'Advanced JSON') {
+      await advanced(ctx, project, 'mcp');
+      servers = map(project.mcp['mcpServers']);
+      continue;
+    }
     if (!action || action === 'Cancel') return;
     if (action === 'Preview') return confirmDraft(ctx, project);
     if (action === 'autoEnableCodemode') {
