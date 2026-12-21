@@ -6,16 +6,18 @@ import { StartupConflict } from './startup.ts';
 
 export default function context(pi: ExtensionAPI) {
   const source = resolve(fileURLToPath(import.meta.url));
-  const manage = plainContext(pi, source);
+  let name = 'context';
+  const manage = plainContext(pi, () => name);
   pi.on('session_start', (_event, ctx) => {
     const resolved = pi.getCommands().find(command => command.source === 'extension' &&
       resolve(command.sourceInfo.path) === source && /^context(?::[0-9]+)?$/.test(command.name));
+    name = resolved?.name ?? 'context';
     if (ctx.hasUI && resolved && resolved.name !== 'context') {
       ctx.ui.notify(`Project choices: /${resolved.name}`, 'info');
     }
   });
   pi.registerCommand('context', {
-    description: 'Manage project resources and the compaction model, review a trim draft or show status',
+    description: 'Inspect requests and manage project settings and compaction',
     async handler(args, ctx) {
       if (!ctx.hasUI) return;
       try {
@@ -23,7 +25,7 @@ export default function context(pi: ExtensionAPI) {
       } catch (error) {
         if (error instanceof StartupConflict) ctx.ui.notify(error.message, 'error');
         else if (error instanceof AggregateError) ctx.ui.notify('Cannot restore all files. Check the project .pi files before restarting Pi.', 'error');
-        else ctx.ui.notify('Cannot apply preferences. Check the agent folder and project .pi files. Run /reload and try again.', 'error');
+        else ctx.ui.notify('Cannot complete this action. Check trust, document validity and concurrent edits. Reopen the draft.', 'error');
       }
     },
   });

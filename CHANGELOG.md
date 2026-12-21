@@ -4,6 +4,27 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+### Added
+
+- Inspect masked prepared requests, compare retained observations and review provider usage in plain Pi.
+- Edit project settings and MCP servers in one native preview workflow. See the Pi 1.10.0 coverage report.
+- Use the optional project-trim skill for advice or one native confirmation. Opt in to local count history.
+
+### Changed
+
+- Use the trusted Pi launch directory, not the Git root. Migrate legacy choices explicitly.
+- Separate project and session summary choices. Ask before sending history to a different destination.
+
+### Fixed
+
+- Reject credentialed OAuth metadata URLs and invalid MCP options. Hide credential fields in captures, previews and the JSON editor.
+- Honor Pi selection keys, check migration scope and distinguish normalized usage from reported counters.
+
+### Removed
+
+- Pi now owns all runtime resources. The extension no longer filters tools, commands, themes or provider input.
+  The old `/context trim` command no longer applies session changes.
+
 ## [0.1.0] - 2026-12-21
 
 ### Changed

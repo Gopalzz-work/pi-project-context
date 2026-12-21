@@ -1,5 +1,7 @@
 # Coding conventions
 
+> Historical v0.1.0 snapshot. For current behavior, see [the module map](../architecture.md) and [configuration](../configuration.md).
+
 ## 1) Naming Rules
 
 | Item | Observed style | Example |
@@ -34,7 +36,7 @@ Keep request bodies private per [verification](../verification.md).
 
 Use descriptive `test` names and `expect` from `bun:test` in
 [tests/integration/](../../tests/integration/). Use [withHost](../../tests/fixtures/pi-host.ts)
-for disposable projects. The [focus probe](../../tests/fixtures/menu-focus.mjs) runs under Node
+for disposable projects. The [focus probe](../../tests/fixtures/overview-probe.mjs) runs under Node
 and uses strict assertions. See [Testing](TESTING.md) for the baseline and manual checks.
 
 ## 6) Evidence

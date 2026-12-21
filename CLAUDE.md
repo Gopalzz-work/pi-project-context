@@ -6,7 +6,7 @@ At session start, run `/session-start`. Before the session ends, run `/session-e
 
 ## Folder map
 
-- `extension/`: Pi loads the five TypeScript files together. There is no native build.
+- `extension/`: Pi loads TypeScript through index.ts. There is no native build.
 - `.pi/`: share the trim skill, not local settings or MCP connection details.
 - `build/`: generated SDK paths; rerun the type check instead of editing them.
 - `docs/`: the startup spec replaces the plain Pi spec's original startup exclusion.
@@ -43,7 +43,8 @@ Target plain Pi only. [ADR 0008](docs/adr/0008-plain-pi.md) supersedes the launc
 - Before touching providers or storage, read [INTEGRATIONS](docs/codebase/INTEGRATIONS.md).
 - Before adding tests, read [TESTING](docs/codebase/TESTING.md).
 - Before assessing risk, read [CONCERNS](docs/codebase/CONCERNS.md).
-- Before changing startup, read [the startup spec](docs/specs/2026-12-16-project-startup.md).
+- For current behavior, read [spec #26](https://github.com/Gopalzz-work/pi-project-context/issues/26) and [native coverage](docs/native-coverage.md).
+- Before changing startup, read [the original startup spec](docs/specs/2026-12-16-project-startup.md).
 - Before changing a design choice, read [the ADRs](docs/adr/).
 - Before a release, read [the changelog](CHANGELOG.md) and [verification](docs/verification.md).
 
