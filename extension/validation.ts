@@ -107,7 +107,7 @@ export function checkCredentials(data: Config, original: Config) {
     if (typeof address === 'string' && (!object(old) || address !== old['url'])) {
       const url = new URL(address);
       for (const key of url.searchParams.keys()) {
-        if (/token|passw|secret|key|sig|auth|credential|cookie/i.test(key)) throw new Error('Remove URL credentials');
+        if (/token|passw|pwd|secret|key|sig|auth|credential|cookie/i.test(key)) throw new Error('Remove URL credentials');
       }
       if (mask(address) !== address) throw new Error('Remove URL credentials');
     }

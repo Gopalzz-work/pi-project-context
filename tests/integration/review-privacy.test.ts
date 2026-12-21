@@ -9,6 +9,9 @@ const marker = 'synthetic-value-54';
 
 for (const [label, entry] of Object.entries({
   apiToken: { apiToken: marker },
+  'client secret flag': { text: `client --client-secret ${marker}` },
+  'bearer token flag': { text: `client --bearer-token ${marker}` },
+  'nested headers': { arguments: JSON.stringify({ body: JSON.stringify({ headers: { Custom: marker } }) }) },
   id_token: { id_token: marker },
   'command-line password': { text: `client --password ${marker}` },
   'JSON-encoded headers': { arguments: JSON.stringify({ headers: { 'X-Custom': marker } }) },
@@ -24,6 +27,9 @@ for (const [label, entry] of Object.entries({
 
 for (const [label, server] of Object.entries({
   'command argument': { command: 'node', args: ['--token', marker] },
+  'client secret option': { command: 'node', args: ['--client-secret', marker] },
+  'bearer token option': { command: 'node', args: ['--bearer-token', marker] },
+  'URL password alias': { url: `http://127.0.0.1:8080/mcp?pwd=${marker}` },
   'URL query': { url: `http://127.0.0.1:8080/mcp?token=${marker}` },
 })) {
   test(`project rejects a new MCP token in a ${label} before writing`, async () => {

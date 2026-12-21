@@ -137,6 +137,24 @@ test('A changed project override invalidates the approved comparison even if the
   });
 }, 180_000);
 
+test('restoring a project after observation cannot make an unrelated baseline comparable', async () => {
+  await scenario('direct', async host => {
+    const { cwd, env, cli } = host;
+    await approve(host);
+    const file = join(cwd, '.pi/mcp.json');
+    const reviewed = readFileSync(file, 'utf8');
+    writeFileSync(file, '{}');
+    let restored = false;
+    const view = await drive(cwd, env, ['Optimization report', 'Cancel'], false, cli,
+      [prompt, '/context diff'], false, true, () => {
+        if (!restored) writeFileSync(file, reviewed);
+        restored = true;
+      });
+    expect(restored).toBe(true);
+    expect(/not comparable/i.test(reportText(view))).toBe(true);
+  });
+}, 180_000);
+
 test('An observation before restart earns no credit and cannot replace the first observation after restart', async () => {
   await scenario('direct', async host => {
     const { cwd, env, cli, wire } = host;

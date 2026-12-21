@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { key, readConfig } from './preferences.ts';
 import { object, type Capture } from './capture.ts';
 import { draft } from './editor.ts';
-import type { Project } from './project.ts';
+import { openProject, type Project } from './project.ts';
 import { distribution } from './accounting.ts';
 
 const categories = ['Instructions', 'Tool declarations', 'MCP declarations', 'Discovery results', 'Tool results', 'Summaries', 'Messages', 'Unclassified'];
@@ -64,10 +64,24 @@ function configuration(project: Project) {
   return [...Buffer.from(key(project.root, JSON.stringify(project.settings), JSON.stringify(project.mcp)), 'hex').subarray(0, 16)];
 }
 
+function fingerprint(ctx: ExtensionContext) {
+  if (!ctx.isProjectTrusted()) return undefined;
+  return configuration(openProject(ctx.cwd, getAgentDir(), () => ctx.isProjectTrusted())).join();
+}
+
 export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) {
   let unavailable = false;
   let seen: number | undefined;
-  pi.on('session_start', () => { unavailable = false; seen = undefined; });
+  let atLaunch: string | undefined;
+  pi.on('session_start', (_event, ctx) => {
+    unavailable = false;
+    seen = undefined;
+    atLaunch = undefined;
+    try {
+      const local = store(ctx);
+      if (local.enabled && local.timestamp) atLaunch = fingerprint(ctx);
+    } catch { unavailable = true; }
+  });
   pi.on('message_end', (event, ctx) => {
     if (event.message.role !== 'assistant' || ['error', 'aborted'].includes(event.message.stopReason)) return;
     const item = latest();
@@ -77,9 +91,10 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
       const local = store(ctx);
       if (!local.enabled) return;
       const version = contract(item, local.project);
-      const compatible = version.join() === local.version.slice(0, 16).join();
       // Only a process that started after the approval can observe startup changes.
       if (local.timestamp && performance.timeOrigin <= local.timestamp) return;
+      const compatible = version.join() === local.version.slice(0, 16).join() &&
+        (!local.timestamp || (atLaunch === local.version.slice(16).join() && fingerprint(ctx) === atLaunch));
       const rows = compatible ? local.rows : [];
       local.write(true, [...rows, counts(item)], compatible ? local.version : version, compatible ? local.timestamp : 0);
       unavailable = false;
@@ -121,7 +136,7 @@ export function aggregates(pi: ExtensionAPI, latest: () => Capture | undefined) 
     const baseline = local.rows.findLast(r => r.time <= local.timestamp);
     const next = local.rows.find(r => r.time > local.timestamp);
     const comparable = current && baseline && next && local.enabled && local.timestamp && !pending.size && rows.length > 0 &&
-      performance.timeOrigin > local.timestamp && !unavailable &&
+      performance.timeOrigin > local.timestamp && !unavailable && atLaunch === local.version.slice(16).join() &&
       [...contract(current, local.project), ...configuration(project)].join() === local.version.join();
     const result = comparable && baseline && next ?
       `Observed MCP declarations: ${(next.categories['MCP declarations'] ?? 0) - (baseline.categories['MCP declarations'] ?? 0)} estimated tokens. Not proof of causation.` :

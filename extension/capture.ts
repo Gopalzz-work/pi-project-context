@@ -1,9 +1,9 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 
 const limit = 128 * 1024;
-const sensitive = /authorization|headers?|cookie|passw(?:or)?d|secret|credentials?|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|private[-_ ]?key|(?:api|id|auth|session|bearer)[-_ ]?token|^token$|^env$/i;
+const sensitive = /authorization|headers?|cookie|passw(?:or)?d|secret|credentials?|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|private[-_ ]?key|(?:api|id|auth|session|bearer)[-_ ]?token|^token$|^env$|^pwd$/i;
 
-export const credentialFlag = /(?:^|[\s"',[])-(?:-?(?:password|passwd|token|secret|credentials?|authorization|cookie|(?:access|refresh|api|id|auth|session)[-_]?(?:token|key)|private[-_]?key)|[pu])(?:$|[\s="'\],])/i;
+export const credentialFlag = /(?:^|[\s"',[])(?:--?[\w-]*(?:passw(?:or)?d|pwd|token|secret|credentials?|auth(?:orization)?|cookie|api[-_]?key|private[-_]?key|header)|-[puH])(?:$|[\s="'\],])/i;
 
 export function inert(text: string) {
   return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ');
@@ -11,10 +11,11 @@ export function inert(text: string) {
 
 export function mask(text: string) {
   const clean = inert(text).replace(/\b(?:bearer|basic)\s+[^\s"',}]+/gi, '[redacted]');
-  if (credentialFlag.test(clean) || /["'](?:headers?|env)["']\s*:/i.test(clean)) return '[redacted]';
+  const decoded = clean.replaceAll('\\', '');
+  if (credentialFlag.test(decoded) || /["'](?:headers?|env)["']\s*:/i.test(decoded)) return '[redacted]';
   // A nested JSON string, a shell assignment or a multi-line key can span fields.
   // Discard the whole string rather than guessing where the credential ends.
-  if (/-----BEGIN .*PRIVATE KEY|(?:password|passwd|secret|authorization|credential|token|api[-_ ]?key|cookie)[\w-]*["']?\s*[:=]|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{6,}|:\/\/[^/\s]+@|[?&](?:key|sig)=/i.test(clean)) return '[redacted]';
+  if (/-----BEGIN .*PRIVATE KEY|(?:password|passwd|pwd|secret|authorization|credential|token|api[-_ ]?key|cookie)[\w-]*["']?\s*[:=]|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{6,}|:\/\/[^/\s]+@|[?&](?:key|sig)=/i.test(decoded)) return '[redacted]';
   return clean;
 }
 
