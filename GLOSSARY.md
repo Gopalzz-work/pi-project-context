@@ -1,4 +1,4 @@
-# pi-context
+# pi-project-context
 
 Each project can use its own Pi resources and summary model without changing other projects.
 

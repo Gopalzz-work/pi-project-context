@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Repository: Gopalzz-work/pi-context
+Repository: Gopalzz-work/pi-project-context
 
 Use GitHub Issues for specifications, tickets and decisions
 that require discussion. Use the gh CLI for all operations.
@@ -25,7 +25,7 @@ A ticket is ready when all its blockers are closed.
 Check the repository with `gh repo view --json nameWithOwner`
 before you create the first issue in a session.
 
-Create issues only in Gopalzz-work/pi-context.
+Create issues only in Gopalzz-work/pi-project-context.
 
 ## Pull requests as a triage surface
 

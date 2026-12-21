@@ -1,4 +1,4 @@
-# pi-context
+# pi-project-context
 
 ## Session routine
 
@@ -15,7 +15,7 @@ At session start, run `/session-start`. Before the session ends, run `/session-e
 
 Use Node.js 22.19+, Pi 1.10.0, Bun, Node declarations and `tsc` on PATH.
 For other install paths set `PI_TEST_PACKAGE` to the absolute Pi package root.
-From the repo root, run `bun tests/typecheck.ts` then `bun test tests/integration`.
+Run [Oxlint](docs/verification.md), `bun tests/typecheck.ts` and `bun test tests/integration` from the repo root.
 Baseline: 19 tests. A lower count is a failure.
 Use synthetic data and loopback providers only. Never publish request bodies.
 Never change trust or global Pi settings. Only save native overrides at a trusted project root.

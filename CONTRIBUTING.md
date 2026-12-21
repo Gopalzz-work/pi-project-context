@@ -1,4 +1,4 @@
-# Contributing to pi-context
+# Contributing to pi-project-context
 
 Use [GitHub Issues](docs/agents/issue-tracker.md) to describe a change. For a bug,
 include your OS, Pi version, the steps and the expected result. Use synthetic examples.

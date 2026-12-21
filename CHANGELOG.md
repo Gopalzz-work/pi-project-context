@@ -4,8 +4,11 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-21
+
 ### Changed
 
+- Rename the project to `pi-project-context`. Keep existing private preferences in `pi-context/`.
 - Check extension and test types separately. Fail CI on lint warnings or skipped integration tests.
 
 ### Added
@@ -36,5 +39,6 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 - Reject conflicting initial themes before replacing saved choices.
 
-[Unreleased]: https://github.com/Gopalzz-work/pi-context/compare/v0.1.0-alpha.1...main
-[0.1.0-alpha.1]: https://github.com/Gopalzz-work/pi-context/tree/v0.1.0-alpha.1
+[Unreleased]: https://github.com/Gopalzz-work/pi-project-context/compare/v0.1.0...main
+[0.1.0]: https://github.com/Gopalzz-work/pi-project-context/compare/v0.1.0-alpha.1...v0.1.0
+[0.1.0-alpha.1]: https://github.com/Gopalzz-work/pi-project-context/tree/v0.1.0-alpha.1

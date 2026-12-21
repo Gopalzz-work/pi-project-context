@@ -1,4 +1,4 @@
-# pi-context module map
+# pi-project-context module map
 
 Pi loads [the extension](../extension/index.ts) into its own process.
 Pi owns trust, resource loading, live connections and the conversation.

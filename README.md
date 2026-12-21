@@ -1,72 +1,77 @@
-# pi-context
+# pi-project-context
 
-Choose which tools and skills Pi sees and which model summarizes long conversations.
-This is a plain Pi **1.10.0** extension. No separate launcher or build is required.
+**One Pi setup. A different toolset for every project.**
 
-## Requirements
+[![CI](https://github.com/Gopalzz-work/pi-project-context/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gopalzz-work/pi-project-context/actions/workflows/ci.yml)
+[![Pi 1.10.0](https://img.shields.io/badge/Pi-1.10.0-6155D9)](docs/compatibility.md)
+[![MIT license](https://img.shields.io/badge/license-MIT-16803c)](LICENSE)
 
-Pi **1.10.0** loads the TypeScript extension directly. You don't need Bun or a
-compiler to use it. The tagged alpha includes an older launcher; use the plain
-Pi files from this checkout together.
+Your API project needs database tools. Your documentation project needs neither a database connection nor a long list of deployment skills. Keep both installed. Open **`/context`** to choose what Pi can use here, without changing your other projects.
+
+[Install](#install) · [Try a reversible change](#try-a-reversible-change) · [Choose a summary model](#choose-a-summary-model) · [Configuration](docs/configuration.md)
+
+## What you can do
+
+| When you want to… | Use `/context` to… |
+| --- | --- |
+| Review code without editing it | Filter `write` and `edit` for this session. Other tools, such as a shell, can still modify files. |
+| Keep unrelated skills out of the prompt | Search by name, preview a batch of changes and apply it in one step. |
+| Stop an unused MCP server from connecting | Disable it in a trusted project, review the project files, save and restart Pi. |
+| Keep your chat model for coding | Pick another model for manual and automatic conversation summaries. |
+| Understand what takes up space | Compare tool schema estimates before applying filters. These are estimates, not provider token counts. |
 
 ## Install
 
-Copy these files from `extension/` into `~/.pi/agent/extensions/pi-context/`:
+Requires **Pi 1.10.0**. Pi loads the TypeScript files directly. No launcher, build or package installation is needed.
 
-- `index.ts`
-- `plain.ts`
-- `preferences.ts`
-- `startup.ts`
-- `compaction.ts`
+1. [Download the repository ZIP](https://github.com/Gopalzz-work/pi-project-context/archive/refs/heads/main.zip) and extract it, or clone the repository.
+2. Copy the five `.ts` files from [`extension/`](extension/) into `~/.pi/agent/extensions/pi-project-context/`.
+3. Optional: copy [the `trim-context` folder](.pi/skills/trim-context/) into `~/.pi/agent/skills/` for guided recommendations.
+4. Start Pi or run `/reload`. Enter `/context`.
 
-For the optional recommendation skill, copy [the trim-context folder](.pi/skills/trim-context/)
-to `~/.pi/agent/skills/trim-context/`. Start Pi or use `/reload`.
-To try the extension from a trusted checkout instead, run `pi -e ./extension/index.ts`.
+On Windows, `~` means your user folder. To try the extension without installing it, run `pi -e ./extension/index.ts` in a trusted checkout. Load only one copy.
 
-**Upgrading:** Replace the old extension files together. The old `menu.ts` is no longer needed.
-Existing plain Pi preferences still work. This extension does not read or enforce former launcher restrictions.
-Check Pi startup settings before opening any project that relied on them.
+**Upgrading from `pi-context`?** Replace the files in your existing extension folder instead of installing a second copy. Remove the old `menu.ts`. Keep `~/.pi/agent/pi-context/` in place: it holds your private preferences. The former launcher's startup restrictions do not transfer to plain Pi. [Read the migration notes](docs/compatibility.md).
 
-## Choose a compaction model
+## Try a reversible change
 
-1. Open **/context → Compaction model**.
-2. Select a provider and model. That provider receives conversation history for summaries.
-3. Choose **Apply** for this session or **Save for project** for future sessions too.
-4. Use **/context status** to check the active and saved models.
+For a code review, stage two tool filters:
 
-Pi uses the selection for `/compact` and automatic compaction. It does not switch the chat model.
-Choose **Follow chat model** to restore Pi's default. If the selected model is unavailable or fails,
-compaction stops instead of silently sending a summary request to a different model.
+```text
+/context trim tool:write tool:edit
+```
 
-## Trim the prompt
+Review the draft. Choose **Continue → Apply** to try it for this session, or **Cancel** to leave everything unchanged. Run `/context status` to see the active tools and compare current and saved settings.
 
-Ask `/skill:trim-context What can I trim for backend work?` The skill ranks candidates and
-explains what you would lose. Ask it for a draft for the items you approve.
+Prefer the menu? Open `/context` and search across **Packages, Extensions, Skills, MCP Servers, Tools, Prompts** and **Themes**. If another extension owns `/context`, use the command shown in Pi's **Project choices** notification.
 
-For example, if a skill named `cad-drawing` is active, enter `/context trim skill:cad-drawing`.
-Review the list, choose **Continue**, then **Apply**. **Cancel** discards the draft.
+With the optional skill installed, ask for a recommendation first:
 
-For individual changes, open **/context**. Search by name or browse Packages, Extensions, Skills,
-MCP Servers, Tools, Prompts or Themes. **Apply** changes only the current session.
+```text
+/skill:trim-context I’m working on a backend API. Keep the test runner and database tools. What can I trim, and what would I lose?
+```
 
-To remove a package's commands or stop an MCP connection at startup:
+The skill recommends changes. You decide which ones to apply.
 
-1. Start Pi at the trusted project root.
-2. Disable the item under **Packages** or **MCP Servers**.
-3. Select **Save for project**. Review the project files in the confirmation.
-4. Restart Pi in the same folder. To undo, enable the item, save and restart again.
+## Choose a summary model
 
-See [configuration](docs/configuration.md), [compatibility](docs/compatibility.md) and
-[offline verification](docs/verification.md).
+Open **`/context` → Compaction model**, select a provider and model, then choose **Apply** or **Save for project**. Pi uses your selection for `/compact` and automatic compaction. Your chat model stays the same.
 
-## Build and test
+**The selected provider receives conversation history.** If the model fails, compaction stops rather than silently switching providers. Select **Follow chat model** to restore Pi's default.
 
-There is no build step. For development, use Node.js 22.19 or later, Pi 1.10.0,
-Bun, TypeScript 7.0.2 (`tsc` on PATH), Node declarations and [Bun types](docs/verification.md). If Pi is installed
-outside the default location, set `PI_TEST_PACKAGE` to the absolute path of the
-Pi package that contains `package.json` and `dist/`.
+## What gets saved?
 
-Run from the repository root:
+- **Apply** changes the current session. It does not unload code or disconnect a live server.
+- **Save for project** saves the complete draft. Personal preferences stay in your Pi agent directory. At a trusted project root, package and MCP startup changes can also update `.pi/settings.json` and `.pi/mcp.json`. Review the files before sharing them. Restart Pi to apply startup changes.
+- **Settings → Reset to Pi defaults** stages removal of your overrides. Save at the trusted root to undo managed startup changes.
+
+Filters help manage context. They are not a security sandbox. See [configuration and undo](docs/configuration.md) and [compatibility limits](docs/compatibility.md).
+
+## Development
+
+[Contributing](CONTRIBUTING.md) · [Test environment](docs/verification.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/Gopalzz-work/pi-project-context/issues/new)
+
+CI runs strict TypeScript checks, zero-warning Oxlint and offline integration tests on Windows and Linux. To run the same checks locally, follow the [setup instructions](docs/verification.md), then run:
 
 ```sh
 bunx oxlint@1.98.0 -c .oxlintrc.json --deny-warnings --report-unused-disable-directives extension tests
@@ -74,10 +79,4 @@ bun tests/typecheck.ts
 bun test tests/integration
 ```
 
-The tests use temporary projects and loopback servers, not your provider account.
-See [Contributing](CONTRIBUTING.md) for the test environment and
-[Architecture](docs/architecture.md) for the module map.
-
-## License
-
-[MIT](LICENSE).
+[MIT licensed](LICENSE).
