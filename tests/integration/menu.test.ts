@@ -65,11 +65,15 @@ test('resource search shows loaded entries and cancel preserves the request pref
       writeFileSync(join(agent, 'mcp.json'), JSON.stringify({ mcpServers: {
         sample: { url: server.url, exposure: 'direct' },
       } }));
-      const result = await drive(cwd, env, ['Resources', 'Search', 'alpha', 'Cancel'], true, cli);
-      for (const label of ['read', 'alpha', 'bravo', 'sample', 'MCP', 'Theme']) {
-        expect(result.text.includes(label), label).toBe(true);
+      const result = await drive(cwd, env, ['Resources', 'read · tool', 'Search', 'alpha', 'Cancel'], true, cli);
+      // RPC exposes the loaded MCP tool. Only the TUI can enumerate themes.
+      const pages = result.text.split('Search Back Cancel');
+      const loaded = pages[1] ?? '';
+      for (const label of ['read · tool', 'alpha', 'bravo', 'mcp__sample__pulse']) {
+        expect(loaded.includes(label), label).toBe(true);
       }
-      const filtered = result.text.split('Search Back Cancel')[1] ?? '';
+      expect(result.text).toContain('read only');
+      const filtered = pages.at(-1) ?? '';
       expect(filtered).toContain('alpha');
       expect(filtered).not.toContain('bravo');
       expect(wire.requests.length).toBe(2);
@@ -301,8 +305,8 @@ test('Pi advertises the trim skill and expands it only on request', async () => 
     const baseline = JSON.stringify(wire.requestAt(0).input);
     const expanded = JSON.stringify(wire.requestAt(1).input);
     expect(baseline.includes('trim-context')).toBe(true);
-    expect(baseline.includes('/context trim')).toBe(false);
-    expect(expanded.includes('/context trim')).toBe(true);
+    expect(baseline.includes('# Trim Pi context')).toBe(false);
+    expect(expanded.includes('# Trim Pi context')).toBe(true);
     expect(expanded.includes('review only')).toBe(true);
   });
 }, 60_000);
