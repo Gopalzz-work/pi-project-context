@@ -25,7 +25,7 @@ const { session } = await createAgentSession({
 });
 // Keep the current menu script separate from the provider and history checks.
 function inspection() {
-  const steps = ['Resources', 'Search', 'read', 'Cancel'];
+  const steps = ['Resources', 'Search', 'read', 'Cancel', 'Search', 'read', 'Cancel', 'Cancel'];
   let status = false;
   return {
     uiContext: {
@@ -33,7 +33,8 @@ function inspection() {
       async select(_title, options) {
         const prefix = steps.shift();
         const choice = options.find(option => option.startsWith(prefix));
-        if (!choice || (choice === 'Cancel' && !options.some(option => option.startsWith('read ·')))) {
+        if (!choice || (choice === 'Cancel' && steps.length === 4 && !options.some(option => option.startsWith('read ·'))) ||
+            (choice === 'Cancel' && steps.length === 1 && !options.some(option => option.startsWith('tools[')))) {
           throw Error('Missing inspection option');
         }
         return choice;
@@ -48,6 +49,8 @@ function inspection() {
     },
     async visit() {
       await session.prompt('/context');
+      await session.prompt('/context inspect');
+      await session.prompt('/context diff');
       if (steps.length) throw Error('Incomplete menu visit');
       status = false;
       await session.prompt('/context status');
