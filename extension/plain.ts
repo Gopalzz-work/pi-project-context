@@ -4,6 +4,7 @@ import { observe } from './capture.ts';
 import { differences, inspect } from './explorer.ts';
 import { indicator } from './pressure.ts';
 import { mcp, settings } from './editor.ts';
+import { overview } from './overview.ts';
 import { migrate } from './migration.ts';
 
 async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
@@ -24,7 +25,7 @@ async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
   }
 }
 
-export function plainContext(pi: ExtensionAPI) {
+export function plainContext(pi: ExtensionAPI, command: () => string) {
   const history = observe(pi);
   const meter = indicator(pi);
   const summary = registerCompaction(pi);
@@ -41,14 +42,19 @@ export function plainContext(pi: ExtensionAPI) {
     let page = args;
 
     for (;;) {
-      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Diff', 'Resources', 'MCP', 'Settings', 'Compaction model', 'Indicator', 'Migrate', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      let filter = '';
+      if (!page) {
+        const selection = await overview(ctx, command(), history.latest(), meter.measure(ctx));
+        page = selection.page;
+        filter = selection.filter;
+      }
       if (page === 'diff') return differences(ctx, history);
       if (page === 'migrate') return migrate(ctx);
       if (page === 'indicator') return meter.toggle(ctx);
       if (page === 'mcp') { await mcp(pi, ctx); return; }
       if (page === 'settings') { await settings(pi, ctx); return; }
       if (page === 'inspect') {
-        if (await inspect(ctx, history) !== 'Back') return;
+        if (await inspect(ctx, history, filter) !== 'Back') return;
       } else if (page === 'resources') {
         if (await resources(pi, ctx) !== 'Back') return;
       } else if (page === 'compaction model' || page === 'compaction') {
