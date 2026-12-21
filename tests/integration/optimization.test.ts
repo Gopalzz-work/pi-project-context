@@ -27,14 +27,14 @@ async function scenario(exposure: 'direct' | 'codemode',
   }
 }
 
-async function approve({ agent, cwd, env, cli, wire }: Host, steps: Step[] = []) {
+async function approve({ agent, cwd, env, cli, wire }: Host, steps: Step[] = [], afterReview: Step[] = []) {
   const skill = join(agent, 'skills/project-trim');
   mkdirSync(skill, { recursive: true });
   copyFileSync(join(import.meta.dir, '../../.pi/skills/project-trim/SKILL.md'), join(skill, 'SKILL.md'));
   wire.replies.push(JSON.stringify({ projectTrim: 1, disableMcp: [serverName] }));
   const review: Step = { type: 'prompt', message: `/skill:project-trim review ${serverName}` };
   const view = await drive(cwd, env, ['Local history', 'Enable', true, 'Optimization report', 'Cancel'],
-    false, cli, ['/context diff', ...steps, review, '/context diff'], false, true);
+    false, cli, ['/context diff', ...steps, review, ...afterReview, '/context diff'], false, true);
   wire.check();
   expect(view.confirmations.length).toBe(1);
   const report = reportText(view);
@@ -114,6 +114,43 @@ test('Discovery and a longer conversation do not count as declaration savings', 
     expect(/\d\s*%/.test(report)).toBe(false);
   });
 }, 240_000);
+
+test('A changed project override invalidates the approved comparison even if the server stays disabled', async () => {
+  await scenario('direct', async host => {
+    const { cwd, env, cli, wire } = host;
+    await approve(host);
+    const file = join(cwd, '.pi/mcp.json');
+    const saved: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    expect(isDeepStrictEqual(saved, { mcpServers: { [serverName]: { enabled: false } } })).toBe(true);
+    writeFileSync(file, JSON.stringify({
+      mcpServers: { [serverName]: { enabled: false, exposure: 'codemode' } },
+    }));
+    const view = await drive(cwd, env, ['Optimization report', 'Cancel'], false, cli,
+      [prompt, '/context diff'], false, true);
+    wire.check();
+    expect(wire.requests.length).toBe(2);
+    const declared = wire.requests.map(request => JSON.stringify(request.tools ?? []).includes(markers.direct.description));
+    expect(declared).toEqual([true, false]);
+    const report = reportText(view);
+    expect(/not comparable/i.test(report)).toBe(true);
+    expect(/Observed MCP declarations: -?\d/i.test(report)).toBe(false);
+  });
+}, 180_000);
+
+test('An observation before restart earns no credit and cannot replace the first observation after restart', async () => {
+  await scenario('direct', async host => {
+    const { cwd, env, cli, wire } = host;
+    const pending = await approve(host, [], [prompt]);
+    expect(/still declared/i.test(pending)).toBe(true);
+    expect(/Observed MCP declarations: -?\d/i.test(pending)).toBe(false);
+    const view = await drive(cwd, env, ['Optimization report', 'Cancel'], false, cli,
+      [prompt, '/context diff'], false, true);
+    wire.check();
+    const declared = wire.requests.map(request => JSON.stringify(request.tools ?? []).includes(markers.direct.description));
+    expect(declared).toEqual([true, true, false]);
+    expect(/MCP declarations: -[1-9]\d* estimated tokens/i.test(reportText(view))).toBe(true);
+  });
+}, 180_000);
 
 test('Approval keeps a direct declaration pending until restart and reports its estimated reduction', async () => {
   await scenario('direct', async (host, counts) => {
