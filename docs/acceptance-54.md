@@ -2,6 +2,30 @@
 
 The numbers refer to the [44 stories in #26](https://github.com/Gopalzz-work/pi-project-context/issues/26). Each test name below is a file stem in [tests/integration](../tests/integration). For example, `capture` means `capture.test.ts`. The table identifies what the assertions check. It does not certify a full run.
 
+## Integration checks · 2026-12-21
+
+Code and tests: `bcba6e3` on `integration/26`. Base: `bf16c70`. Synthetic data only.
+No release, push or remote workflow run. See [migration](compatibility.md) before changing versions.
+
+| Check | Result |
+| --- | --- |
+| Windows · Node 26.15.1 · Pi 1.10.0 · Bun 1.5.0 | 150 passed, 0 failed, 0 skipped. 29 files, 4,000 assertions. |
+| Ubuntu 26.04 WSL · Node 26.15.1 · Pi 1.10.0 · Bun 1.4.4 | 150 passed, 0 failed, 0 skipped. 29 files, 4,000 assertions. Used a disposable copy of the installed Pi host. |
+| Windows · compiler and lint | Both strict TypeScript 7.0.2 checks, Oxlint 1.98.0 with warnings denied, actionlint 1.7.12 and Git whitespace checks passed. |
+| Windows ConPTY | 57 checks passed in three runs. Two intentional loopback calls. No extra calls or settings changes. |
+| Ubuntu WSL PTY | 51 checks passed in three runs. No loopback calls, extra prompts or settings changes. |
+
+The terminal probes used the production UI at `18718cf`. The overview, picker, pressure and routing files did not change afterward.
+Both probes exercised navigation, resize, Back, Esc and editor focus in dark, light and NO_COLOR runs.
+They did not test a physical display. The automated real-host suites exercised trusted edits, approval and summary routing.
+The suites also include the no-overhead replay, endpoint controls, schema parity, masked-list restoration,
+nested credential cases and checks against a changed or restored project after capture.
+Earlier runs during an edit mixed two module revisions. The table uses only fresh processes on the final code.
+
+**Pending:** Linux-native TypeScript, Oxlint and actionlint were unavailable in the WSL environment.
+Run the [verification commands](verification.md) on a provisioned Linux host. Do not infer a Linux static-check pass
+from the Windows result. No live provider, live OAuth or untested Pi version is certified.
+
 ## Focused regression evidence
 
 Base `7f74d7f` plus the #54 tests, Pi 1.10.0, Node 26.15.1, Bun 1.5.0. The tests use temporary projects, synthetic data and loopback only.
