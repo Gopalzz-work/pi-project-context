@@ -33,40 +33,55 @@ test('plain preferences isolate non-Git folders under home and reject stale save
   });
 });
 
-test('interactive toggles keep focus on the same skill as Apply and Save appear and disappear', async () => {
-  await withHost(async ({ agent, run }) => {
+test('the root menu opens read-only resources and returns without a provider request', async () => {
+  await withHost(async ({ agent, cwd, env, wire, cli }) => {
     installPlain(agent);
-    for (let i = 10; i < 30; i++) {
-      const name = `sample-${i}`;
-      const dir = join(agent, 'skills', name);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: test skill\n---\nbody`);
-    }
-    await run([join(import.meta.dir, '../fixtures/menu-focus.mjs')]);
+    const result = await drive(cwd, env, ['Resources', 'Back', 'Cancel'], false, cli);
+    expect(result.text).toContain('Compaction model');
+    expect(result.text).toContain('Search');
+    expect(result.text).not.toMatch(/Apply|Save for project|Disable all|Enable all/);
+    expect(wire.requests.length).toBe(0);
+    expect(existsSync(join(cwd, '.pi'))).toBe(false);
+    expect(existsSync(join(agent, 'pi-context'))).toBe(false);
   });
 }, 60_000);
 
-test('ordinary Pi loads the extension without a launcher and applies multiple toggles only on Apply', async () => {
-  await withHost(async ({ cwd, agent, env, wire, cli }) => {
-    installPlain(agent);
-    const changes = ['Tools', 'read · active', 'Search', 'write', 'write · active'];
-    await drive(cwd, env, [...changes, 'Cancel'], true, cli);
-    expect(comparePrefix(wire.requestAt(0), wire.requestAt(1))).toBeNull();
-    const result = await drive(cwd, env, [...changes, 'Apply (2)'], true, cli);
-    for (const label of ['Packages', 'Extensions', 'Skills', 'MCP Servers', 'Tools', 'Prompts', 'Themes',
-      'Search', 'Settings', 'Estimated', 'Active tools']) expect(result.text).toContain(label);
-    const before = JSON.stringify(wire.requestAt(2).tools);
-    const after = JSON.stringify(wire.requestAt(3).tools);
-    for (const name of ['read', 'write']) {
-      expect(before.includes(`"name":"${name}"`), name).toBe(true);
-      expect(after.includes(`"name":"${name}"`), name).toBe(false);
-    }
-    expect(after.includes('"name":"bash"')).toBe(true);
-    expect(existsSync(join(cwd, '.pi'))).toBe(false);
-  });
-}, 160_000);
+function installSamples(agent: string) {
+  mkdirSync(join(agent, 'skills/alpha'), { recursive: true });
+  mkdirSync(join(agent, 'prompts'), { recursive: true });
+  const skill = join(agent, 'skills/alpha/SKILL.md');
+  const prompt = join(agent, 'prompts/bravo.md');
+  writeFileSync(skill, '---\nname: alpha\ndescription: inspect alpha\n---\nsynthetic skill marker');
+  writeFileSync(prompt, 'synthetic template marker');
+  return [key('Skills', 'user', skill, 'alpha'), key('Prompts', 'user', prompt, 'bravo')];
+}
 
-test('native project save removes package commands and stops MCP connections on the next start', async () => {
+test('resource search shows loaded entries and cancel preserves the request prefix', async () => {
+  const server = mcpServer();
+  try {
+    await withHost(async ({ cwd, agent, env, wire, cli }) => {
+      installPlain(agent);
+      installSamples(agent);
+      writeFileSync(join(agent, 'mcp.json'), JSON.stringify({ mcpServers: {
+        sample: { url: server.url, exposure: 'direct' },
+      } }));
+      const result = await drive(cwd, env, ['Resources', 'Search', 'alpha', 'Cancel'], true, cli);
+      for (const label of ['read', 'alpha', 'bravo', 'sample', 'MCP', 'Theme']) {
+        expect(result.text.includes(label), label).toBe(true);
+      }
+      const filtered = result.text.split('Search Back Cancel')[1] ?? '';
+      expect(filtered).toContain('alpha');
+      expect(filtered).not.toContain('bravo');
+      expect(wire.requests.length).toBe(2);
+      expect(comparePrefix(wire.requestAt(0), wire.requestAt(1))).toBeNull();
+      expect(server.counts.call).toBe(0);
+    });
+  } finally {
+    await server.close();
+  }
+}, 60_000);
+
+test('Pi honors native package and MCP overrides only in the configured project after restart', async () => {
   const server = mcpServer();
   try {
     await withHost(async ({ cwd, agent, env, cli }) => {
@@ -84,30 +99,39 @@ test('native project save removes package commands and stops MCP connections on 
       mkdirSync(join(agent, 'cad-kit/pi/skills/part'), { recursive: true });
       writeFileSync(join(agent, 'cad-kit/package.json'), JSON.stringify({ pi: { skills: ['./pi/skills'] } }));
       writeFileSync(join(agent, 'cad-kit/pi/skills/part/SKILL.md'), '---\nname: part\ndescription: make a part\n---\nbody');
-      const menu = (answers: Answer[]) => drive(cwd, env, answers, true, cli, undefined, false, true);
-      const toggle = ['Packages', 'cad-kit', 'Back', 'MCP Servers', 'sample'];
-      const before = await menu([...toggle, 'Save for project', false, 'Cancel']);
+      const restart = (directory = cwd) => drive(directory, env, ['Cancel'], true, cli, undefined, false, true);
+      const before = await restart();
       expect(before.commands).toContain('skill:part');
       expect(existsSync(mcp)).toBe(false);
       expect(readFileSync(settings, 'utf8')).toBe(JSON.stringify(original));
-      await menu([...toggle, 'Apply (2)']);
-      expect(existsSync(mcp)).toBe(false);
-      expect(readFileSync(settings, 'utf8')).toBe(JSON.stringify(original));
-      const saved = await menu([...toggle, 'Save for project', true]);
-      expect(saved.text).toContain('Saved');
-      expect(saved.text).toContain('.pi/settings.json');
-      expect(saved.text).toContain('.pi/mcp.json');
-      expect(JSON.parse(readFileSync(mcp, 'utf8'))).toEqual({ mcpServers: { sample: { enabled: false } } });
-      expect(JSON.parse(readFileSync(settings, 'utf8')).packages).toHaveLength(1);
       const connections = server.counts.connect;
       expect(connections).toBeGreaterThan(0);
-      const after = await menu([...toggle, 'Save for project', true]);
+
+      // Supply native settings directly. The project editor has separate save tests.
+      const disabled = JSON.stringify({ ...original, packages: [
+        { source: join(agent, 'cad-kit'), autoload: false, skills: ['!*'] },
+      ] });
+      const disabledMcp = JSON.stringify({ mcpServers: { sample: { enabled: false } } });
+      writeFileSync(settings, disabled);
+      writeFileSync(mcp, disabledMcp);
+      const after = await restart();
       expect(after.commands).not.toContain('skill:part');
       expect(server.counts.connect).toBe(connections);
-      expect(JSON.parse(readFileSync(settings, 'utf8'))).toEqual(original);
-      const restored = await menu(['Cancel']);
-      expect(restored.commands).toContain('skill:part');
+      expect(readFileSync(settings, 'utf8')).toBe(disabled);
+      expect(readFileSync(mcp, 'utf8')).toBe(disabledMcp);
+
+      const nested = join(cwd, 'nested');
+      mkdirSync(nested);
+      const inherited = await restart(nested);
+      expect(inherited.commands).toContain('skill:part');
       expect(server.counts.connect).toBeGreaterThan(connections);
+      const inheritedConnections = server.counts.connect;
+      writeFileSync(settings, JSON.stringify(original));
+      writeFileSync(mcp, '{}');
+      const restored = await restart();
+      expect(restored.commands).toContain('skill:part');
+      expect(server.counts.connect).toBeGreaterThan(inheritedConnections);
+      expect(readFileSync(settings, 'utf8')).toBe(JSON.stringify(original));
       expect(readFileSync(join(agent, 'settings.json'), 'utf8')).toBe(global);
       expect(readFileSync(join(agent, 'mcp.json'), 'utf8')).toBe(globalMcp);
     });
@@ -116,105 +140,82 @@ test('native project save removes package commands and stops MCP connections on 
   }
 }, 120_000);
 
-test('ordinary Pi saves grouped choices privately and restores them only in the same worktree', async () => {
-  const server = mcpServer();
-  try {
-    await withHost(async ({ cwd, root, agent, env, wire, cli }) => {
-      installPlain(agent);
-      mkdirSync(join(cwd, '.git'));
-      const nested = join(cwd, 'nested');
-      mkdirSync(nested);
-      const other = join(root, 'other');
-      mkdirSync(other);
-      const settings = JSON.stringify({ packages: ['./extra'] });
-      writeFileSync(join(agent, 'settings.json'), settings);
-      writeFileSync(join(agent, 'mcp.json'), JSON.stringify({ mcpServers: {
-        sample: { url: server.url, exposure: 'direct' },
-      } }));
-      for (const [base, name] of [[agent, 'alpha'], [join(agent, 'extra'), 'bravo']] satisfies [string, string][]) {
-        mkdirSync(join(base, 'skills', name), { recursive: true });
-        mkdirSync(join(base, 'prompts'), { recursive: true });
-        writeFileSync(join(base, 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: select ${name}\n---\nbody`);
-        writeFileSync(join(base, 'prompts', `${name}.md`), `template ${name}`);
-      }
-      const result = await drive(nested, env, ['Skills', 'alpha', 'Back', 'Packages', 'extra', 'Back',
-        'MCP Servers', 'sample', 'Back', 'Tools', 'write · active', 'Back', 'Prompts', 'Disable all',
-        'Save for project', true], true, cli);
-      expect(result.text).toContain('Saved');
-      expect(result.text).toContain('Prompts (2)');
-      const check = (index: number, enabled: boolean) => {
-        const request = JSON.stringify(wire.requestAt(index));
-        for (const needle of ['select alpha', 'select bravo', '"name":"write"', 'mcp__sample__pulse']) {
-          expect(request.includes(needle), needle).toBe(enabled);
-        }
-      };
-      check(0, true);
-      await drive(cwd, env, ['Prompts', 'Cancel'], true, cli);
-      check(2, false);
-      check(3, false);
-      for (const input of ['/alpha details', '/skill:bravo']) {
-        const blocked = await drive(cwd, env, [], false, cli, input);
-        expect(blocked.text).toContain('disabled in /context');
-      }
-      expect(wire.requests.length).toBe(4);
-      await drive(other, env, ['Refresh', 'Cancel'], true, cli);
-      check(4, true);
-      expect(readFileSync(join(agent, 'settings.json'), 'utf8')).toBe(settings);
-      expect(existsSync(join(cwd, '.pi'))).toBe(false);
-      expect(server.counts.call).toBe(0);
-    });
-  } finally {
-    await server.close();
-  }
-}, 160_000);
+test('Pi expands skills and prompts in new sessions despite legacy exclusions', async () => {
+  await withHost(async ({ cwd, agent, cli, run, wire }) => {
+    installPlain(agent);
+    const ids = installSamples(agent);
+    preferences(agent, cwd).save(new Map(ids.map(id => [id, false])));
+    const args = [cli, '--no-session', '--model', 'offline/probe', '--no-approve', '-p'];
+    await run([...args, '/skill:alpha']);
+    await run([...args, '/bravo']);
+    expect(wire.requests.length).toBe(2);
+    expect(JSON.stringify(wire.requestAt(0).input).includes('synthetic skill marker')).toBe(true);
+    expect(JSON.stringify(wire.requestAt(1).input).includes('synthetic template marker')).toBe(true);
+    expect(JSON.stringify(wire.requestAt(1).input).includes('inspect alpha')).toBe(true);
+  });
+}, 90_000);
 
-test('ordinary Pi filters extension tools and nested MCP calls without changing startup', async () => {
+test('startup and cancel preserve native settings and legacy choices including the theme', async () => {
+  await withHost(async ({ cwd, agent, env, cli, wire }) => {
+    installPlain(agent);
+    const project = join(cwd, '.pi');
+    mkdirSync(project);
+    const global = join(agent, 'settings.json');
+    const local = join(project, 'settings.json');
+    writeFileSync(global, '{ "theme": "dark" }\n');
+    writeFileSync(local, '{ "quietStartup": true }\n');
+    const store = preferences(agent, cwd);
+    store.save(new Map([[key('theme', 'light'), true]]), 'offline/summary');
+    const legacy = join(agent, 'pi-context', `${key(store.root)}.json`);
+    const before = [global, local, legacy].map(file => ({ file, bytes: readFileSync(file) }));
+    await drive(cwd, env, ['Resources', 'Cancel'], false, cli, undefined, false, true);
+    for (const { file, bytes } of before) expect(readFileSync(file).equals(bytes)).toBe(true);
+    expect(existsSync(join(project, 'mcp.json'))).toBe(false);
+    expect(wire.requests.length).toBe(0);
+  });
+}, 60_000);
+
+test('legacy exclusions do not block extension tools or direct and nested MCP calls', async () => {
   const server = mcpServer();
   try {
-    await withHost(async ({ cwd, agent, env, wire, cli, run }) => {
+    await withHost(async ({ cwd, agent, wire, cli, run }) => {
       installPlain(agent);
-      copyFileSync(join(import.meta.dir, '../fixtures/probe-extension.ts'), join(agent, 'extensions/probe.ts'));
-      writeFileSync(join(agent, 'mcp.json'), JSON.stringify({ mcpServers: {
-        sample: { url: server.url, exposure: 'codemode' },
-      } }));
-      const invokeAndCheckAllowed = async () => {
-        wire.replies.push([{ name: 'codemode', args: { code: 'return await tools.mcp__sample__pulse({})' } }]);
+      const probe = join(agent, 'extensions/probe.ts');
+      copyFileSync(join(import.meta.dir, '../fixtures/probe-extension.ts'), probe);
+      preferences(agent, cwd).save(new Map([
+        [key('extension', 'user', probe), false],
+        [key('server', 'sample'), false],
+      ]));
+      for (const exposure of ['direct', 'codemode']) {
+        writeFileSync(join(agent, 'mcp.json'), JSON.stringify({ mcpServers: {
+          sample: { url: server.url, exposure },
+        } }));
+        const pulse = exposure === 'direct'
+          ? { name: 'mcp__sample__pulse', args: {} }
+          : { name: 'codemode', args: { code: 'return await tools.mcp__sample__pulse({})' } };
+        wire.replies.push([{ name: 'allowed', args: {} }, pulse]);
+        const calls = server.counts.call;
         await run([cli, '--no-session', '--no-approve', '--model', 'offline/probe', '-p', 'test']);
-        return JSON.stringify(wire.requests.at(-1)?.tools)?.includes('"name":"allowed"');
-      };
-      expect(await invokeAndCheckAllowed()).toBe(true);
-      expect(server.counts.call).toBe(1);
-      await drive(cwd, env, ['Extensions', 'probe.ts', 'Back', 'MCP Servers', 'Disable all', 'Save for project', true], false, cli);
-      expect(await invokeAndCheckAllowed()).toBe(false);
-      expect(server.counts.call).toBe(1);
-      expect(server.counts.connect).toBeGreaterThan(1);
-      await drive(cwd, env, ['Settings', 'Reset to Pi defaults', 'Save for project', true], false, cli);
-      expect(await invokeAndCheckAllowed()).toBe(true);
-      expect(server.counts.call).toBe(2);
+        expect(server.counts.call).toBe(calls + 1);
+      }
+      expect(readFileSync(join(cwd, 'counts'), 'utf8').split('\n').filter(name => name === 'allowed')).toHaveLength(2);
     });
   } finally {
     await server.close();
   }
 }, 120_000);
 
-test('trim drafts list exact targets and never apply invalid or cancelled proposals', async () => {
+test('the retired trim command gives guidance without a draft or a request change', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
     installPlain(agent);
-    mkdirSync(join(agent, 'skills/sample'), { recursive: true });
-    writeFileSync(join(agent, 'skills/sample/SKILL.md'), '---\nname: sample\ndescription: inspect sample data\n---\ntest');
-    const input = '/context trim tool:write skill:sample';
-    const cancelled = await drive(cwd, env, ['Cancel'], true, cli, input);
-    expect(cancelled.text).toContain('tool:write');
-    expect(cancelled.text).toContain('skill:sample');
+    const result = await drive(cwd, env, [], true, cli, '/context trim tool:write');
+    expect(result.text.toLowerCase()).toContain('retired');
+    expect(wire.requests.length).toBe(2);
     expect(comparePrefix(wire.requestAt(0), wire.requestAt(1))).toBeNull();
-    const invalid = await drive(cwd, env, [], false, cli, `${input} tool:missing`);
-    expect(invalid.text).toContain('Nothing changed');
-    await drive(cwd, env, ['Continue', 'Apply (2)'], true, cli, input);
-    expect(JSON.stringify(wire.requestAt(3)).includes('inspect sample data')).toBe(false);
-    expect(JSON.stringify(wire.requestAt(3).tools).includes('"name":"write"')).toBe(false);
-    expect(preferences(agent, cwd).saved.size).toBe(0);
+    expect(existsSync(join(cwd, '.pi'))).toBe(false);
+    expect(existsSync(join(agent, 'pi-context'))).toBe(false);
   });
-}, 90_000);
+}, 60_000);
 
 test('compaction model is independent of chat and respects cancel, apply, save and reset', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
