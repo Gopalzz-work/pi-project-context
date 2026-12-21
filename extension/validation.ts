@@ -91,6 +91,26 @@ export function validateSettings(data: Config, original: Config) {
   }
 }
 
+export function checkCredentials(data: Config, original: Config) {
+  const servers = data['mcpServers'];
+  const previous = original['mcpServers'];
+  if (!object(servers)) return;
+  for (const [name, server] of Object.entries(servers)) {
+    if (!object(server)) continue;
+    const old = object(previous) ? previous[name] : undefined;
+    for (const field of ['env', 'headers', 'oauth']) {
+      const values = server[field];
+      const prior = object(old) ? old[field] : undefined;
+      if (!object(values)) continue;
+      for (const [key, value] of Object.entries(values)) {
+        if (field === 'oauth' && key !== 'clientSecret') continue;
+        if (object(prior) && prior[key] === value) continue;
+        if (typeof value !== 'string' || !/^\$[a-zA-Z_][\w]*$/.test(value)) throw Error('Use an environment reference');
+      }
+    }
+  }
+}
+
 export function validateMcp(data: Config, original: Config, global: Config) {
   const servers = data['mcpServers'];
   if ('autoEnableCodemode' in data && typeof data['autoEnableCodemode'] !== 'boolean') throw Error('Invalid codemode');
