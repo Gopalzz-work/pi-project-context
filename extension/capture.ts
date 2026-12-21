@@ -154,5 +154,8 @@ export function observe(pi: ExtensionAPI) {
 export function evidence(item: Capture) {
   const status = item.responses.map(code => `HTTP ${code}`).join(', ') || 'transport unknown';
   return `Prepared · ${new Date(item.time).toISOString()} · ${item.model} · ${item.adapter}\n${status} · ${item.failed ? 'failed · ' : ''}delivery unknown · attempts unknown` +
+    '\nHTTP status does not verify serialization or stream completion. WebSocket, compaction and auxiliary calls may be invisible.' +
+    (item.segments.some(s => /previous_response_id|cachedContent|conversation_id/.test(s.path))
+      ? '\nPrior state referenced · possibly incremental · missing content unavailable' : '') +
     (item.omitted ? '\nPartial · redacted or omitted content' : '');
 }
