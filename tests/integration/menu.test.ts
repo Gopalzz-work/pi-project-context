@@ -243,23 +243,42 @@ test('manual compaction keeps chat and separates session choices from trusted pr
       const result = await drive(cwd, env, answers, true, cli, input, true, true);
       expect(result.text.includes('Compacted')).toBe(true);
       expect(result.text.includes('Kept boundary')).toBe(true);
+      const effective = result.text.split('\n').filter(line => line.trimStart().startsWith('Effective:')).at(-1);
+      expect(effective?.includes(model === 'probe' ? 'Follow chat model' : 'offline/summary')).toBe(true);
       expect(wire.requests.map(r => r.model)).toEqual(['probe', model, 'probe']);
       wire.check();
+      return effective;
     };
-    await check(['Compaction model', 'Session', 'offline/summary'], 'summary', '/context');
-    await check(['Cancel'], 'probe');
+    const session = await check(['Compaction model', 'Session', 'offline/summary'], 'summary', '/context');
+    expect(session?.includes('session')).toBe(true);
+    expect((await check(['Cancel'], 'probe'))?.includes('default')).toBe(true);
     await check(['Project', 'offline/summary', false], 'probe');
     expect(existsSync(file)).toBe(false);
     await check(['Project', 'offline/summary', true], 'summary');
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ compactionModel: 'offline/summary' });
     await check(['Session', 'Follow chat model'], 'probe');
     await check(['Session', 'Follow chat model', 'Clear session'], 'summary', [compaction, compaction]);
-    await check(['Cancel'], 'summary');
+    expect((await check(['Cancel'], 'summary'))?.includes('project')).toBe(true);
     await check(['Project', 'Follow chat model', true], 'probe');
     expect(!existsSync(file) || !('compactionModel' in JSON.parse(readFileSync(file, 'utf8')))).toBe(true);
     expect(readFileSync(settings, 'utf8')).toBe(before);
   });
 }, 120_000);
+
+test('an untrusted project cannot set or activate a compaction model', async () => {
+  await withHost(async ({ cwd, agent, env, wire, cli }) => {
+    installPlain(agent);
+    const file = configureCompaction(cwd);
+    const before = JSON.stringify({ compactionModel: 'offline/summary' });
+    writeFileSync(file, before);
+    const result = await drive(cwd, env, ['Project'], false, cli, compaction);
+    expect(/trust/i.test(result.text)).toBe(true);
+    expect(result.menus[0]?.title.includes('Effective: Follow chat model · default')).toBe(true);
+    expect(wire.requests.length).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    wire.check();
+  });
+}, 60_000);
 
 test('automatic compaction follows the saved choice without changing chat', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
