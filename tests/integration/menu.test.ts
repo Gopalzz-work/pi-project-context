@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { withHost } from '../fixtures/pi-host.ts';
+import { provider } from '../fixtures/provider.ts';
 import { comparePrefix } from '../fixtures/replay.ts';
 import { mcpServer } from '../fixtures/mcp-server.ts';
 import { key, preferences } from '../../extension/preferences.ts';
@@ -221,37 +222,51 @@ test('the retired trim command gives guidance without a draft or a request chang
   });
 }, 60_000);
 
-test('compaction model is independent of chat and respects cancel, apply, save and reset', async () => {
+const compaction = '/context compaction';
+
+function configureCompaction(cwd: string, automatic = false) {
+  const dir = join(cwd, '.pi');
+  mkdirSync(dir);
+  const settings = { compaction: { keepRecentTokens: 0, ...(automatic ? { enabled: true, reserveTokens: 999999 } : {}) } };
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify(settings));
+  return join(dir, 'project-context.json');
+}
+
+test('manual compaction keeps chat and separates session choices from trusted project saves', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
     installPlain(agent);
-    writeFileSync(join(agent, 'settings.json'), JSON.stringify({ compaction: { keepRecentTokens: 0 } }));
-    const picker = ['Compaction model', 'offline/summary'];
-    const check = async (answers: Answer[], model: string) => {
+    const file = configureCompaction(cwd);
+    const settings = join(cwd, '.pi/settings.json');
+    const before = readFileSync(settings, 'utf8');
+    const check = async (answers: Answer[], model: string, input: string | string[] = compaction) => {
       wire.requests.length = 0;
-      const result = await drive(cwd, env, answers, true, cli, undefined, true);
-      expect(result.text).toContain('Compacted');
-      expect(result.text).toContain('Kept boundary');
+      const result = await drive(cwd, env, answers, true, cli, input, true, true);
+      expect(result.text.includes('Compacted')).toBe(true);
+      expect(result.text.includes('Kept boundary')).toBe(true);
       expect(wire.requests.map(r => r.model)).toEqual(['probe', model, 'probe']);
-      expect(JSON.stringify(wire.requestAt(1).input).includes('Preserve the checklist')).toBe(true);
+      wire.check();
     };
-    await check([...picker, 'Cancel'], 'probe');
-    await check([...picker, 'Apply (1)'], 'summary');
+    await check(['Compaction model', 'Session', 'offline/summary'], 'summary', '/context');
     await check(['Cancel'], 'probe');
-    await check([...picker, 'Save for project', true], 'summary');
+    await check(['Project', 'offline/summary', false], 'probe');
+    expect(existsSync(file)).toBe(false);
+    await check(['Project', 'offline/summary', true], 'summary');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ compactionModel: 'offline/summary' });
+    await check(['Session', 'Follow chat model'], 'probe');
+    await check(['Session', 'Follow chat model', 'Clear session'], 'summary', [compaction, compaction]);
     await check(['Cancel'], 'summary');
-    await check(['Compaction model', 'Follow chat', 'Save for project', true], 'probe');
-    wire.check();
+    await check(['Project', 'Follow chat model', true], 'probe');
+    expect(!existsSync(file) || !('compactionModel' in JSON.parse(readFileSync(file, 'utf8')))).toBe(true);
+    expect(readFileSync(settings, 'utf8')).toBe(before);
   });
 }, 120_000);
 
 test('automatic compaction follows the saved choice without changing chat', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
     installPlain(agent);
-    writeFileSync(join(agent, 'settings.json'), JSON.stringify({
-      compaction: { enabled: true, keepRecentTokens: 0, reserveTokens: 999999 },
-    }));
-    await drive(cwd, env, ['Compaction model', 'offline/summary', 'Save for project', true], false, cli);
-    await drive(cwd, env, ['Cancel'], true, cli);
+    configureCompaction(cwd, true);
+    await drive(cwd, env, ['Project', 'offline/summary', true], false, cli, compaction, false, true);
+    await drive(cwd, env, ['Cancel'], true, cli, compaction, false, true);
     // A split turn can require separate history and turn-prefix summaries.
     expect(wire.requests.filter(r => r.tools).map(r => r.model)).toEqual(['probe', 'probe']);
     const summaries = wire.requests.filter(r => !r.tools);
@@ -261,38 +276,66 @@ test('automatic compaction follows the saved choice without changing chat', asyn
   });
 }, 60_000);
 
-test('missing or failing compaction models do not trigger a second provider request', async () => {
+test('missing or failing compaction models stop without fallback', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
     installPlain(agent);
-    writeFileSync(join(agent, 'settings.json'), JSON.stringify({ compaction: { keepRecentTokens: 0 } }));
-    const store = preferences(agent, cwd);
-    store.save(store.saved, 'offline/missing');
-    const missing = await drive(cwd, env, ['Cancel'], true, cli, undefined, true);
-    expect(missing.text).toContain('Compaction model unavailable');
-    expect(missing.text).toContain('Compaction failed');
+    const file = configureCompaction(cwd);
+    writeFileSync(file, JSON.stringify({ compactionModel: 'offline/missing' }));
+    const missing = await drive(cwd, env, ['Cancel'], true, cli, compaction, true, true);
+    expect(missing.text.includes('Compaction failed')).toBe(true);
     expect(wire.requests.map(r => r.model)).toEqual(['probe', 'probe']);
     wire.requests.length = 0;
     wire.rejectModel('summary');
-    const failed = await drive(cwd, env, ['Compaction model', 'offline/summary', 'Apply (1)'], true, cli, undefined, true);
-    expect(failed.text).toContain('Compaction failed with offline/summary');
+    const failed = await drive(cwd, env, ['Session', 'offline/summary'], true, cli, compaction, true, true);
+    expect(failed.text.includes('Compaction failed')).toBe(true);
     expect(wire.requests.map(r => r.model)).toEqual(['probe', 'summary', 'probe']);
     wire.check();
   });
 }, 60_000);
 
-test('unreadable preferences require a model choice before compaction', async () => {
+test('unreadable project settings stop compaction without fallback', async () => {
   await withHost(async ({ cwd, agent, env, wire, cli }) => {
     installPlain(agent);
-    writeFileSync(join(agent, 'settings.json'), JSON.stringify({ compaction: { keepRecentTokens: 0 } }));
-    const store = preferences(agent, cwd);
-    store.save(store.saved);
-    writeFileSync(join(agent, 'pi-context', `${key(store.root)}.json`), '{');
-    const result = await drive(cwd, env, ['Cancel'], true, cli, undefined, true);
-    expect(result.text).toContain('Compaction failed');
+    writeFileSync(configureCompaction(cwd), '{');
+    const result = await drive(cwd, env, ['Cancel'], true, cli, compaction, true, true);
+    expect(result.text.includes('Compaction failed')).toBe(true);
     expect(wire.requests.map(r => r.model)).toEqual(['probe', 'probe']);
     wire.check();
   });
 }, 60_000);
+
+test('saving a different provider does not authorize compaction or fallback', async () => {
+  const other = provider();
+  try {
+    await withHost(async ({ cwd, agent, env, wire, cli }) => {
+      installPlain(agent);
+      const file = configureCompaction(cwd);
+      const models = join(agent, 'models.json');
+      const config = JSON.parse(readFileSync(models, 'utf8'));
+      config.providers.alternate = { ...config.providers.offline, baseUrl: other.url };
+      writeFileSync(models, JSON.stringify(config));
+      const route = async (answers: Answer[], success: boolean, expected: string[]) => {
+        wire.requests.length = 0;
+        other.requests.length = 0;
+        const result = await drive(cwd, env, answers, true, cli, compaction, true, true);
+        expect(result.text.includes(success ? 'Compacted' : 'Compaction failed')).toBe(true);
+        expect(wire.requests.map(r => r.model)).toEqual(['probe', 'probe']);
+        expect(other.requests.map(r => r.model)).toEqual(expected);
+        wire.check();
+        other.check();
+        return result.confirmations;
+      };
+      const refused = await route(['Project', 'alternate/summary', true, false], false, []);
+      expect(refused).toEqual(['menu', 'compact']);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ compactionModel: 'alternate/summary' });
+      expect(await route(['Cancel', true], true, ['summary'])).toEqual(['compact']);
+      other.rejectModel('summary');
+      expect(await route(['Cancel', true], false, ['summary'])).toEqual(['compact']);
+    });
+  } finally {
+    await other.close();
+  }
+}, 90_000);
 
 test('Pi advertises the trim skill and expands it only on request', async () => {
   await withHost(async ({ agent, cli, run, wire }) => {

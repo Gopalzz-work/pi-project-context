@@ -14,12 +14,14 @@ export function installPlain(agent: string) {
 
 export type Answer = string | boolean;
 
-export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string, compact = false, trusted = false) {
+export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string | string[], compact = false, trusted = false) {
   const child = spawn(['node', cli, '--mode', 'rpc', '--no-session', '--model', 'offline/probe', trusted ? '--approve' : '--no-approve'], {
     cwd, env, stdin: 'pipe', stdout: 'pipe', stderr: 'ignore',
   });
   const timer = setTimeout(() => child.kill(), 75_000);
   const events: string[] = [];
+  const menus = Array.isArray(input) ? [...input] : [input];
+  const confirmations: string[] = [];
   const send = async (payload: object) => {
     child.stdin.write(`${JSON.stringify(payload)}\n`);
     await child.stdin.flush();
@@ -43,11 +45,11 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
             c.sourceInfo.path.replaceAll('\\', '/').endsWith('/extension/index.ts'))?.name;
           if (!command) throw new Error('No manager command');
           phase = turns ? 'first' : 'menu';
-          await send({ type: 'prompt', message: turns ? 'first' : input ?? `/${command}` });
+          await send({ type: 'prompt', message: turns ? 'first' : menus.shift() ?? `/${command}` });
         } else if (event.type === 'agent_settled') {
           if (phase === 'first') {
             phase = 'menu';
-            await send({ type: 'prompt', message: input ?? `/${command}` });
+            await send({ type: 'prompt', message: menus.shift() ?? `/${command}` });
           } else if (phase === 'second') child.stdin.end();
         } else if (event.type === 'extension_ui_request') {
           events.push([event.title, event.message, ...(event.options ?? [])].join(' '));
@@ -61,10 +63,16 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
             if (!option) throw new Error(`Missing test option: ${value}`);
             await send({ ...response, value: option });
           } else if (event.method === 'input' || event.method === 'editor') await send({ ...response, value });
-          else await send({ ...response, confirmed: value });
+          else {
+            if (typeof value !== 'boolean') throw new Error('Expected a confirmation');
+            confirmations.push(phase);
+            await send({ ...response, confirmed: value });
+          }
         } else if (event.type === 'response' && event.command === 'prompt' && phase === 'menu') {
           if (!event.success) throw new Error('Manager command failed');
-          if (compact) {
+          if (menus.length) {
+            await send({ type: 'prompt', message: menus.shift() });
+          } else if (compact) {
             phase = 'compact';
             await send({ type: 'compact', customInstructions: 'Preserve the checklist' });
           } else if (turns) {
@@ -81,7 +89,7 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
     }
     expect(await child.exited).toBe(0);
     expect(answers.length).toBe(0);
-    return { command, commands, text: events.join('\n') };
+    return { command, commands, confirmations, text: events.join('\n') };
   } finally {
     clearTimeout(timer);
     if (child.exitCode === null) child.kill();
