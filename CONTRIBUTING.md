@@ -18,11 +18,12 @@ absolute package directory containing `package.json` and `dist/`.
 Run from the repo root:
 
 ```sh
+bunx oxlint@1.98.0 -c .oxlintrc.json --deny-warnings --report-unused-disable-directives extension tests
 bun tests/typecheck.ts
 bun test tests/integration
 ```
 
-The first command generates ignored paths in `build/`. The second runs offline
+See [verification](docs/verification.md) for Bun declarations. Run lint, both type checks and offline
 tests with disposable projects and loopback providers. Add a regression test for a
 bug and check that it fails before the fix. For UI changes, also follow the
 [interactive checklist](docs/verification.md#interactive-check-before-release).

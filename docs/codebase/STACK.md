@@ -19,7 +19,7 @@ There is no project dependency manifest or container image; install the files in
 ## 3) Development Toolchain
 
 [CI](../../.github/workflows/ci.yml) uses Node 26.13.1, Bun 1.4.4, TypeScript 7.0.2
-and `@types/node` 22.19.19. These are test pins, not a version for this extension.
+with `@types/node` 22.19.19, `bun-types` 1.4.5 and Oxlint 1.98.0. These are test pins, not a version for this extension.
 The [host fixture](../../tests/fixtures/pi-host.ts) checks the Pi package name and version.
 
 ## 4) Key Commands
@@ -31,7 +31,7 @@ bun tests/typecheck.ts
 bun test tests/integration
 ```
 
-Standalone build and lint commands: N/A. The workflow runs the type check and test suite.
+No standalone build. Run the [lint command](../verification.md) before the type check.
 
 ## 5) Environment and Config
 

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { provider } from './provider.ts';
 
 const fixture = (file: string) => join(import.meta.dir, file);
-const pkg = resolve(process.env.PI_TEST_PACKAGE ?? join(homedir(), '.pi', 'agent', 'install', 'releases',
+const pkg = resolve(process.env['PI_TEST_PACKAGE'] ?? join(homedir(), '.pi', 'agent', 'install', 'releases',
   '1.10.0', 'node_modules', '@earendil-works', 'pi-coding-agent'));
 
 function createHost(root: string, wire: ReturnType<typeof provider>) {
@@ -22,7 +22,7 @@ function createHost(root: string, wire: ReturnType<typeof provider>) {
     baseUrl: wire.url, api: 'openai-responses', apiKey: 'synthetic-only', models: [{ id: 'probe' }, { id: 'summary' }],
   } } }));
   const env = {
-    PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
+    PATH: process.env['PATH'], SystemRoot: process.env['SystemRoot'], ComSpec: process.env['ComSpec'],
     HOME: root, USERPROFILE: root, TEMP: root, TMP: root, TMPDIR: root, APPDATA: root, LOCALAPPDATA: root,
     PI_CODING_AGENT_DIR: agent, PI_OFFLINE: '1', PROBE_SDK: pathToFileURL(join(pkg, manifest.main)).href,
     TZ: 'UTC', NO_COLOR: '1',

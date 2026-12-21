@@ -16,7 +16,7 @@ For the picker regression alone: `bun test tests/integration/menu.test.ts -t "in
 
 Suites live in [tests/integration/](../../tests/integration/); helpers in
 [tests/fixtures/](../../tests/fixtures/). The [type check](../../tests/typecheck.ts)
-targets the extension, not the test files. Run both commands.
+checks the extension and tests in separate compiler runs. Only the test project includes Bun globals.
 
 ## 3) Test Scope Matrix
 

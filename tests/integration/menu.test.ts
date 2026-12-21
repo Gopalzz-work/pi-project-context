@@ -135,12 +135,12 @@ test('ordinary Pi loads the extension without a launcher and applies multiple to
     installPlain(agent);
     const changes = ['Tools', 'read · active', 'Search', 'write', 'write · active'];
     await drive(cwd, env, [...changes, 'Cancel'], true, cli);
-    expect(comparePrefix(wire.requests[0], wire.requests[1])).toBeNull();
+    expect(comparePrefix(wire.requestAt(0), wire.requestAt(1))).toBeNull();
     const result = await drive(cwd, env, [...changes, 'Apply (2)'], true, cli);
     for (const label of ['Packages', 'Extensions', 'Skills', 'MCP Servers', 'Tools', 'Prompts', 'Themes',
       'Search', 'Settings', 'Estimated', 'Active tools']) expect(result.text).toContain(label);
-    const before = JSON.stringify(wire.requests[2].tools);
-    const after = JSON.stringify(wire.requests[3].tools);
+    const before = JSON.stringify(wire.requestAt(2).tools);
+    const after = JSON.stringify(wire.requestAt(3).tools);
     for (const name of ['read', 'write']) {
       expect(before.includes(`"name":"${name}"`), name).toBe(true);
       expect(after.includes(`"name":"${name}"`), name).toBe(false);
@@ -215,7 +215,7 @@ test('ordinary Pi saves grouped choices privately and restores them only in the 
       writeFileSync(join(agent, 'mcp.json'), JSON.stringify({ mcpServers: {
         sample: { url: server.url, exposure: 'direct' },
       } }));
-      for (const [base, name] of [[agent, 'alpha'], [join(agent, 'extra'), 'bravo']]) {
+      for (const [base, name] of [[agent, 'alpha'], [join(agent, 'extra'), 'bravo']] satisfies [string, string][]) {
         mkdirSync(join(base, 'skills', name), { recursive: true });
         mkdirSync(join(base, 'prompts'), { recursive: true });
         writeFileSync(join(base, 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: select ${name}\n---\nbody`);
@@ -227,7 +227,7 @@ test('ordinary Pi saves grouped choices privately and restores them only in the 
       expect(result.text).toContain('Saved');
       expect(result.text).toContain('Prompts (2)');
       const check = (index: number, enabled: boolean) => {
-        const request = JSON.stringify(wire.requests[index]);
+        const request = JSON.stringify(wire.requestAt(index));
         for (const needle of ['select alpha', 'select bravo', '"name":"write"', 'mcp__sample__pulse']) {
           expect(request.includes(needle), needle).toBe(enabled);
         }
@@ -290,12 +290,12 @@ test('trim drafts list exact targets and never apply invalid or cancelled propos
     const cancelled = await drive(cwd, env, ['Cancel'], true, cli, input);
     expect(cancelled.text).toContain('tool:write');
     expect(cancelled.text).toContain('skill:sample');
-    expect(comparePrefix(wire.requests[0], wire.requests[1])).toBeNull();
+    expect(comparePrefix(wire.requestAt(0), wire.requestAt(1))).toBeNull();
     const invalid = await drive(cwd, env, [], false, cli, `${input} tool:missing`);
     expect(invalid.text).toContain('Nothing changed');
     await drive(cwd, env, ['Continue', 'Apply (2)'], true, cli, input);
-    expect(JSON.stringify(wire.requests[3]).includes('inspect sample data')).toBe(false);
-    expect(JSON.stringify(wire.requests[3].tools).includes('"name":"write"')).toBe(false);
+    expect(JSON.stringify(wire.requestAt(3)).includes('inspect sample data')).toBe(false);
+    expect(JSON.stringify(wire.requestAt(3).tools).includes('"name":"write"')).toBe(false);
     expect(preferences(agent, cwd).saved.size).toBe(0);
   });
 }, 90_000);
@@ -311,7 +311,7 @@ test('compaction model is independent of chat and respects cancel, apply, save a
       expect(result.text).toContain('Compacted');
       expect(result.text).toContain('Kept boundary');
       expect(wire.requests.map(r => r.model)).toEqual(['probe', model, 'probe']);
-      expect(JSON.stringify(wire.requests[1].input).includes('Preserve the checklist')).toBe(true);
+      expect(JSON.stringify(wire.requestAt(1).input).includes('Preserve the checklist')).toBe(true);
     };
     await check([...picker, 'Cancel'], 'probe');
     await check([...picker, 'Apply (1)'], 'summary');
@@ -381,7 +381,8 @@ test('Pi advertises the trim skill and expands it only on request', async () => 
     const args = [cli, '--no-session', '--model', 'offline/probe', '--no-approve', '-p'];
     await run([...args, 'hello']);
     await run([...args, '/skill:trim-context review only']);
-    const [baseline, expanded] = wire.requests.map(r => JSON.stringify(r.input));
+    const baseline = JSON.stringify(wire.requestAt(0).input);
+    const expanded = JSON.stringify(wire.requestAt(1).input);
     expect(baseline.includes('trim-context')).toBe(true);
     expect(baseline.includes('/context trim')).toBe(false);
     expect(expanded.includes('/context trim')).toBe(true);

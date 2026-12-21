@@ -55,6 +55,11 @@ export function provider() {
   });
   return {
     url: `http://127.0.0.1:${server.port}/v1`, requests, replies,
+    requestAt(index: number) {
+      const request = requests[index];
+      if (!request) throw Error(`Missing request at index ${index}`);
+      return request;
+    },
     rejectModel(id: string) { rejected = id; },
     check() { if (invalid || replies.length) throw Error('Invalid wire encoding or missing requests'); },
     close: () => server.stop(true),

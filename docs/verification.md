@@ -7,11 +7,17 @@ that contains `package.json` and `dist`. The default is the Pi 1.10.0 installati
 Run from the repository root:
 
 ```sh
+bunx oxlint@1.98.0 -c .oxlintrc.json --deny-warnings --report-unused-disable-directives extension tests
 bun tests/typecheck.ts
 bun test tests/integration
 ```
 
-The type check writes SDK paths to ignored `build/pi-types.json` and runs strict TypeScript on the extension.
+Use TypeScript 7.0.2. Set `PI_BUN_TYPES` to the folder that contains `bun-types` 1.4.5's `index.d.ts`
+if the package is not in the Pi host's node_modules or the default Bun cache.
+Oxlint rejects warnings, unused disable directives, explicit `any`, casts and non-null assertions.
+The type check generates SDK paths in ignored `build/`. It checks the extension without Bun globals,
+then checks all TypeScript tests, fixtures and the verification script with Bun declarations.
+CI rejects skipped tests and requires at least 19 passing cases.
 The suite runs real Pi processes against disposable settings and loopback servers. It checks menu
 actions, filtering, project isolation, replay, skill loading, summary routing and failures.
 Do not use live credentials or publish request bodies. The workflow runs the same checks on Windows and Linux.

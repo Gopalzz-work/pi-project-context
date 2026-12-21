@@ -21,13 +21,13 @@ function load(directory: string, name: string) {
 }
 
 function packages(data: Config): unknown[] {
-  if (data.packages === undefined) return [];
-  if (!Array.isArray(data.packages)) throw Error('Invalid packages');
-  return data.packages;
+  if (data['packages'] === undefined) return [];
+  if (!Array.isArray(data['packages'])) throw Error('Invalid packages');
+  return data['packages'];
 }
 
 function source(entry: unknown) {
-  const name = typeof entry === 'string' ? entry : object(entry).source;
+  const name = typeof entry === 'string' ? entry : object(entry)['source'];
   if (typeof name !== 'string' || !name.trim()) throw Error('Invalid package source');
   return name;
 }
@@ -69,8 +69,8 @@ function disablePackage(entries: unknown[], globals: unknown[], directory: strin
   // Empty arrays do not disable an inherited package. A delta needs a negative glob.
   for (const field of fields) {
     const list = patterns(entry[field]);
-    if (entry.autoload !== false && list.some(p => p.startsWith('+'))) throw Error('Conflicting exact include');
-    if (entry.autoload !== false && field in entry && !list.length) continue;
+    if (entry['autoload'] !== false && list.some(p => p.startsWith('+'))) throw Error('Conflicting exact include');
+    if (entry['autoload'] !== false && field in entry && !list.length) continue;
     entry[field] = [...list, '!*'];
   }
   if (previous === undefined) entries.push(entry);
@@ -84,18 +84,18 @@ function restorePackage(entries: unknown[], marker: Managed) {
   const entry = object(entries[index]);
   for (const field of fields) {
     const list = patterns(entry[field]);
-    if (marker.prior === 'filters' && entry.autoload !== false && field in entry && !list.length) continue;
+    if (marker.prior === 'filters' && entry['autoload'] !== false && field in entry && !list.length) continue;
     if (list.at(-1) !== '!*') throw Error('Project filters changed');
     if (list.length === 1 && !marker.empty?.includes(field)) delete entry[field];
     else entry[field] = list.slice(0, -1);
   }
-  if (marker.prior === 'added' && entry.autoload === false && Object.keys(entry).length === 2) entries.splice(index, 1);
+  if (marker.prior === 'added' && entry['autoload'] === false && Object.keys(entry).length === 2) entries.splice(index, 1);
   else if (marker.prior === 'string' && Object.keys(entry).length === 1) entries[index] = source(entry);
   else entries[index] = entry;
 }
 
 function servers(data: Config) {
-  return data.mcpServers === undefined ? {} : object(data.mcpServers);
+  return data['mcpServers'] === undefined ? {} : object(data['mcpServers']);
 }
 
 function disableServer(local: Config, global: Config, id: string): Managed | undefined {
@@ -104,10 +104,10 @@ function disableServer(local: Config, global: Config, id: string): Managed | und
   if (!/^[\w-]+$/.test(name) || name === '__proto__') throw Error('Invalid server name');
   const exists = Object.hasOwn(local, name);
   const entry = exists ? object(local[name]) : {};
-  if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean') throw Error('Invalid server state');
-  if (entry.enabled === false) return;
+  if (entry['enabled'] !== undefined && typeof entry['enabled'] !== 'boolean') throw Error('Invalid server state');
+  if (entry['enabled'] === false) return;
   let prior: Managed['prior'] = 'inherited';
-  if (exists) prior = entry.enabled === true ? 'enabled' : 'server';
+  if (exists) prior = entry['enabled'] === true ? 'enabled' : 'server';
   local[name] = { ...entry, enabled: false };
   return { id, target: id, prior, signature: key(JSON.stringify(local[name])) };
 }
@@ -116,9 +116,9 @@ function restoreServer(local: Config, marker: Managed) {
   const name = Object.keys(local).find(n => key('server', n) === marker.target);
   if (!name) return;
   const entry = object(local[name]);
-  if (entry.enabled !== false) return;
-  if (marker.prior === 'enabled') entry.enabled = true;
-  else delete entry.enabled;
+  if (entry['enabled'] !== false) return;
+  if (marker.prior === 'enabled') entry['enabled'] = true;
+  else delete entry['enabled'];
   if (marker.prior === 'inherited' && !Object.keys(entry).length) delete local[name];
   else local[name] = entry;
 }
@@ -168,8 +168,8 @@ export function startupPlan(root: string, agent: string, rows: Target[], draft: 
       const marker = disablePackage(entries, globals, directory, agent, id);
       if (marker) managed.push(marker);
     }
-    if (entries.length) data.packages = entries;
-    else if (remove.some(item => item.prior === 'added')) delete data.packages;
+    if (entries.length) data['packages'] = entries;
+    else if (remove.some(item => item.prior === 'added')) delete data['packages'];
   });
   update('mcp.json', 'MCP Servers', (data, global, remove, add) => {
     const local = servers(data);
@@ -179,8 +179,8 @@ export function startupPlan(root: string, agent: string, rows: Target[], draft: 
       const marker = disableServer(local, globals, id);
       if (marker) managed.push(marker);
     }
-    if (Object.keys(local).length) data.mcpServers = local;
-    else if (remove.some(item => item.prior === 'inherited')) delete data.mcpServers;
+    if (Object.keys(local).length) data['mcpServers'] = local;
+    else if (remove.some(item => item.prior === 'inherited')) delete data['mcpServers'];
   });
   return plan;
 }

@@ -1,0 +1,4 @@
+{
+  "extends": "../build/test-types.json",
+  "include": ["**/*.ts"]
+}

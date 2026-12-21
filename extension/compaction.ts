@@ -28,7 +28,7 @@ export async function pickModel(ctx: ExtensionContext, current: Selection) {
   const options = models(ctx);
   const selected = await ctx.ui.select(
     `Compaction: ${describeModel(current)}\nThe selected provider receives conversation history for manual and automatic summaries.`,
-    ['Back', followChat, ...Array.from(options.keys()).sort()]);
+    ['Back', followChat, ...Array.from(options.keys()).toSorted()]);
   if (selected === followChat) return undefined;
   return selected && options.has(selected) ? selected : current;
 }

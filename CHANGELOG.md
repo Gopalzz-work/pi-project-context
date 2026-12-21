@@ -4,6 +4,10 @@ Changes are grouped by release following [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+### Changed
+
+- Check extension and test types separately. Fail CI on lint warnings or skipped integration tests.
+
 ### Added
 
 - Choose a separate model for manual and automatic compaction. Apply it for one session or save it for the project.

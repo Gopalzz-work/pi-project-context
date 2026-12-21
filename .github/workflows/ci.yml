@@ -1,10 +1,11 @@
+---
 name: CI
 
-on:
+'on':
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -24,7 +25,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2025]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -44,6 +45,8 @@ jobs:
           $packages = @(
             '@earendil-works/pi-coding-agent@1.10.0'
             'typescript@7.0.2'
+            'bun-types@1.4.5'
+            'oxlint@1.98.0'
             '@types/node@22.19.19'
           )
           bun add --cwd $hostDir --exact --ignore-scripts @packages
@@ -52,7 +55,11 @@ jobs:
           "PI_TEST_PACKAGE=$pkg" >> $env:GITHUB_ENV
           "$hostDir/node_modules/.bin" >> $env:GITHUB_PATH
 
-      - name: Type-check the extension against the Pi host
+      - name: Lint TypeScript and JavaScript (zero warnings)
+        run: >-
+          oxlint -c .oxlintrc.json --deny-warnings
+          --report-unused-disable-directives extension tests
+      - name: Strict type check (extension, fixtures and tests)
         run: bun tests/typecheck.ts
       - name: Run offline integration tests
         shell: pwsh
@@ -61,7 +68,11 @@ jobs:
           bun test tests/integration --reporter=junit --reporter-outfile=$file
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-          # Bun includes skipped and filtered cases in the total test count.
+          $bad = '//skipped | //failure | //error'
+          if (Select-Xml -LiteralPath $file -XPath $bad) {
+            throw 'Skipped or unsuccessful integration tests are not allowed.'
+          }
+          # Count passing cases separately to catch missing suites.
           $xpath = '//testcase[not(skipped or failure or error)]'
           $passed = @(Select-Xml -LiteralPath $file -XPath $xpath).Count
           if ($passed -lt 19) {

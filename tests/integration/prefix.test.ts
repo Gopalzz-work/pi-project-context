@@ -15,7 +15,7 @@ test('prefix boundary comes from the earlier request, not from a truncated candi
   const check = (change: Partial<RequestSections>) => comparePrefix(reference, { ...reference, ...change });
   expect(check({ input: [...reference.input, { role: 'user' }] })).toBeNull();
   expect(check({ instructions: 'test!' })).toEqual({ section: 'instructions', offset: 5 });
-  expect(check({ tools: [...reference.tools].reverse() })?.section).toBe('tools');
+  expect(check({ tools: reference.tools.toReversed() })?.section).toBe('tools');
   const edited = { ...declaration, description: 'Écho!' };
   expect(check({ tools: [edited, reference.tools[1]] })).toEqual({
     section: 'tools', offset: Buffer.byteLength('[{"type":"function","name":"read","description":"Écho'),
@@ -33,6 +33,7 @@ test('native Pi and the extension replay the same history after reconnect, resum
       const requests = await host.replay(name, extension);
       expect(requests.length).toBe(4);
       const [first, result, resumed, branch] = requests;
+      if (!first || !result || !resumed || !branch) throw Error('Missing replay request');
       expect(Boolean(instructions(first))).toBe(true);
       expect(first.tools?.length).toBeGreaterThan(1);
       expect(Boolean(first.prompt_cache_key)).toBe(true);
@@ -47,8 +48,10 @@ test('native Pi and the extension replay the same history after reconnect, resum
     const native = await run('native', false);
     for (const candidate of [await run('repeat', false), await run('extension', true)]) {
       native.forEach((request, i) => {
-        expect(comparePrefix(request, candidate[i])).toBeNull();
-        expect(candidate[i].input.length).toBe(request.input.length);
+        const actual = candidate[i];
+        if (!actual) throw Error(`Missing replay request at index ${i}`);
+        expect(comparePrefix(request, actual)).toBeNull();
+        expect(actual.input.length).toBe(request.input.length);
       });
     }
   });

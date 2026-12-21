@@ -25,7 +25,7 @@ type Row = {
 type Store = ReturnType<typeof preferences>;
 
 function packageName(source: string) {
-  return basename(source.split(/[?#]/)[0]).replace(/@[^@/]+$/, '').replace(/^npm:/, '');
+  return basename(source.split(/[?#]/)[0] ?? source).replace(/@[^@/]+$/, '').replace(/^npm:/, '');
 }
 
 function packageId(source: string) {
@@ -140,7 +140,7 @@ function inventory(pi: ExtensionAPI, ctx: ExtensionCommandContext, self: string,
     const unit = row.group === 'Packages' ? 'resources' : 'tools';
     row.detail = count ? `${count} known ${unit}` : empty;
   }
-  return list.sort((a, b) => a.name.localeCompare(b.name));
+  return list.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 function differences(a: Choices, b: Choices) {
@@ -200,14 +200,14 @@ function pickResource(ctx: ExtensionCommandContext, title: string, options: stri
         tui.requestRender();
       },
     };
-  }, { blocked: { kind: 'question', message: title.split('\n')[0] } });
+  }, { blocked: { kind: 'question', message: title.split('\n')[0] ?? title } });
 }
 
-async function edit(ctx: ExtensionCommandContext, inventory: () => Row[], current: Choices,
+async function edit(ctx: ExtensionCommandContext, getRows: () => Row[], current: Choices,
   currentModel: Selection, args: string, store?: Store) {
   const { ui } = ctx;
   const draft = new Map(current);
-  let rows = inventory();
+  let rows = getRows();
   const native = store && canSaveStartup(store.root, ctx.cwd, ctx.isProjectTrusted());
   let compactionModel = currentModel;
   if (args) {
@@ -254,7 +254,7 @@ async function edit(ctx: ExtensionCommandContext, inventory: () => Row[], curren
       if (search === undefined) group = undefined;
       else search = undefined;
     } else if (selected === 'Refresh') {
-      rows = inventory();
+      rows = getRows();
     } else if (selected === 'Search') {
       const text = await ui.input('Filter by name or source');
       if (text !== undefined) search = text.trim().toLowerCase() || undefined;
@@ -386,8 +386,10 @@ export function plainContext(pi: ExtensionAPI, self: string) {
     if (!late.size) return;
     return { messages: event.messages.map(message => {
       if (message.role !== 'system') return message;
-      return { ...message, toolsAdded: message.toolsAdded?.filter(tool => !late.has(tool.name)),
-        toolsRemoved: message.toolsRemoved?.filter(tool => !late.has(tool.name)) };
+      const filtered = { ...message };
+      if (message.toolsAdded) filtered.toolsAdded = message.toolsAdded.filter(tool => !late.has(tool.name));
+      if (message.toolsRemoved) filtered.toolsRemoved = message.toolsRemoved.filter(tool => !late.has(tool.name));
+      return filtered;
     }) };
   });
   // Inactive codemode and deferred tools are still callable through other tools.
@@ -396,11 +398,13 @@ export function plainContext(pi: ExtensionAPI, self: string) {
     const tool = pi.getAllTools().find(t => t.name === event.toolName);
     if (!tool) return;
     const row = resource('Tools', tool.name, tool.sourceInfo, tool);
-    if (!enabled(row, current)) return { block: true, reason: 'Tool disabled in /context.' };
+    if (enabled(row, current)) return;
+    return { block: true, reason: 'Tool disabled in /context.' };
   });
   pi.on('input', (event, ctx) => {
     if (!current.size || !event.text.startsWith('/')) return;
-    const name = event.text.slice(1).split(/\s/, 1)[0];
+    const [name] = event.text.slice(1).split(/\s/, 1);
+    if (!name) return;
     const cmd = pi.getCommands().find(c => c.name === name);
     if (!cmd || cmd.source === 'extension') return;
     const row = cmd.source === 'skill' ? resource('Skills', name.slice(6), cmd.sourceInfo) : resource('Prompts', name, cmd.sourceInfo);

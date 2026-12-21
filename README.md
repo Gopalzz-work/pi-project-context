@@ -62,13 +62,14 @@ See [configuration](docs/configuration.md), [compatibility](docs/compatibility.m
 ## Build and test
 
 There is no build step. For development, use Node.js 22.19 or later, Pi 1.10.0,
-Bun, TypeScript (`tsc` on PATH) and Node type declarations. If Pi is installed
+Bun, TypeScript 7.0.2 (`tsc` on PATH), Node declarations and [Bun types](docs/verification.md). If Pi is installed
 outside the default location, set `PI_TEST_PACKAGE` to the absolute path of the
 Pi package that contains `package.json` and `dist/`.
 
 Run from the repository root:
 
 ```sh
+bunx oxlint@1.98.0 -c .oxlintrc.json --deny-warnings --report-unused-disable-directives extension tests
 bun tests/typecheck.ts
 bun test tests/integration
 ```

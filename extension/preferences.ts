@@ -52,7 +52,7 @@ function commit(updates: Update[]) {
     }
   } catch (error) {
     const failures = [error];
-    for (const { file, before, after } of written.reverse()) {
+    for (const { file, before, after } of written.toReversed()) {
       try {
         if (readConfig(file) !== after) continue;
         if (before === undefined) unlinkSync(file);
@@ -66,7 +66,7 @@ function commit(updates: Update[]) {
         failures.push(failure);
       }
     }
-    if (failures.length > 1) throw new AggregateError(failures, 'Incomplete rollback');
+    if (failures.length > 1) throw new AggregateError(failures, 'Incomplete rollback', { cause: error });
     throw error;
   } finally {
     for (const temp of staged) unlinkSync(temp);
@@ -136,7 +136,7 @@ export function preferences(agent: string, cwd: string) {
       state.compactionModel = compactionModel;
       if (choices !== saved) {
         saved.clear();
-        for (const [id, state] of choices) saved.set(id, state);
+        for (const [id, enabled] of choices) saved.set(id, enabled);
       }
     },
   };

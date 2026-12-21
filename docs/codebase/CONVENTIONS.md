@@ -13,7 +13,7 @@
 
 [Extension files](../../extension/) use two spaces, single quotes and semicolons.
 [tsconfig.json](../../extension/tsconfig.json) enables strict checking and disables emit.
-Run `bun tests/typecheck.ts`. [CI](../../.github/workflows/ci.yml) has no separate formatter or lint gate.
+Run `bun tests/typecheck.ts`. [CI](../../.github/workflows/ci.yml) also enforces [Oxlint rules](../../.oxlintrc.json) with zero warnings.
 
 ## 3) Import and Module Conventions
 
