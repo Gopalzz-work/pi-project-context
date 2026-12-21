@@ -42,9 +42,11 @@ export function recommendations(pi: ExtensionAPI) {
   let armed: Proposal | undefined;
   let pending: Proposal | undefined;
   let generation = 0;
+  const consumed = new Set<string>();
   function reset() { armed = undefined; pending = undefined; generation++; }
-  pi.on('session_start', reset);
-  pi.on('session_shutdown', reset);
+  function leave() { reset(); consumed.clear(); }
+  pi.on('session_start', leave);
+  pi.on('session_shutdown', leave);
   pi.on('input', (event, ctx) => {
     reset();
     if (event.source === 'extension' || !/^\/skill:project-trim review(?: [\w-]+)+$/.test(event.text)) return;
@@ -80,6 +82,12 @@ export function recommendations(pi: ExtensionAPI) {
     if (reply?.role !== 'assistant' || reply.stopReason !== 'stop' || reply.content.length !== 1) return;
     const part = reply.content[0];
     if (part?.type !== 'text' || !exactProposal(part.text, candidate.names)) return;
+    const signature = JSON.stringify(candidate.names.toSorted());
+    if (consumed.has(signature) || consumed.size >= 100) {
+      if (ctx.hasUI) ctx.ui.notify('Already reviewed this selection. Use the MCP editor for further changes.', 'warning');
+      return;
+    }
+    consumed.add(signature);
     pending = candidate;
     if (ctx.hasUI) {
       try { await review(ctx); }
