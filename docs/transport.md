@@ -1,6 +1,6 @@
 # Transport evidence for #40
 
-Run `bun test tests/integration/transport.test.ts`. On Windows at `b427e96`, five tests passed and one failed.
+Run `bun test tests/integration/transport.test.ts`. On Windows at `2ef1444`, all six tests passed.
 The tests used Pi 1.10.0, Node.js 26.15.1, Bun 1.5.0 and the `openai-responses` adapter over loopback HTTP.
 
 The RPC driver opens `/context inspect` after the first turn and selects **Cancel**.
@@ -13,7 +13,7 @@ It sends a second turn after inspection. The table describes the first turn only
 | Rejection | One request. The server returned 400. | `HTTP 400` and `failed`. |
 | A later handler changed the model | The server received the replacement model and returned 400. | The model row retained the original value. The view showed `HTTP 400` and `delivery unknown`. |
 | A later handler added a value that JSON cannot encode | No requests on either turn. | `Prepared`, `failed`, `delivery unknown`, no HTTP status. |
-| An earlier handler supplied a prior response reference | The server received `previous_response_id`. | FAIL: the title lacked `incremental`, `WebSocket` and `compaction`. |
+| An earlier handler supplied a prior response reference | The server received `previous_response_id`. | The title identifies possible incremental input and WebSocket and compaction gaps. |
 
 The retry, timeout and rejection views showed `Prepared`, `delivery unknown` and `attempts unknown`.
 The synthetic error marker from the 429 and 400 response headers and bodies did not appear in these views.

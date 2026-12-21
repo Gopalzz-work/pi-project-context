@@ -96,9 +96,15 @@ test('Add HTTP connects only after restart and Add stdio preserves the HTTP serv
   try {
     await withHost(async host => {
       installPlain(host.agent);
-      await edit(host, 'Add HTTP', 'sample', http.url, 'Preview', true);
+      const outcome = await edit(host, 'Add HTTP', 'sample', http.url, 'Preview', true);
+      expect(outcome.includes('Saved')).toBe(true);
+      expect(JSON.parse(read(join(host.cwd, '.pi/mcp.json'))).mcpServers.sample.url === http.url).toBe(true);
       expect(http.counts.requests).toBe(0);
+      // The first turn waits for direct tools only. Exercise the default codemode route.
+      host.wire.replies.push([{ name: 'codemode', args: { code: 'return await tools.mcp__sample__pulse({})' } }]);
       await launch(host);
+      host.wire.check();
+      expect(http.counts.call).toBe(1);
       expect(http.counts.list).toBeGreaterThan(0);
       await edit(host, 'Add stdio', 'local', 'node', 'Preview', true);
       const { mcpServers } = JSON.parse(read(join(host.cwd, '.pi/mcp.json')));

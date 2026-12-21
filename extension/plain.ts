@@ -3,7 +3,7 @@ import { registerCompaction } from './compaction.ts';
 import { observe } from './capture.ts';
 import { inspect } from './explorer.ts';
 import { indicator } from './pressure.ts';
-import { settings } from './editor.ts';
+import { mcp, settings } from './editor.ts';
 import { migrate } from './migration.ts';
 
 async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
@@ -16,9 +16,10 @@ async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
   let search = '';
   for (;;) {
     const action = await ctx.ui.select('Loaded resources · read only · not a request', [
-      'Search', 'Back', 'Cancel', ...rows.filter(row => row.toLowerCase().includes(search)),
+      'Search', 'Back', 'Cancel', ...(ctx.isProjectTrusted() ? ['Edit resources'] : []), ...rows.filter(row => row.toLowerCase().includes(search)),
     ]);
     if (!action || action === 'Cancel' || action === 'Back') return action;
+    if (action === 'Edit resources') { await settings(pi, ctx, true); return; }
     if (action === 'Search') search = (await ctx.ui.input('Search loaded resources') ?? '').toLowerCase();
   }
 }
@@ -40,9 +41,10 @@ export function plainContext(pi: ExtensionAPI) {
     let page = args;
 
     for (;;) {
-      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'Settings', 'Compaction model', 'Indicator', 'Migrate', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'MCP', 'Settings', 'Compaction model', 'Indicator', 'Migrate', 'Cancel']))?.toLowerCase() ?? 'cancel';
       if (page === 'migrate') return migrate(ctx);
       if (page === 'indicator') return meter.toggle(ctx);
+      if (page === 'mcp') { await mcp(pi, ctx); return; }
       if (page === 'settings') { await settings(pi, ctx); return; }
       if (page === 'inspect') {
         if (await inspect(ctx, history) !== 'Back') return;

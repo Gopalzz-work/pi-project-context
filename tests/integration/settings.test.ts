@@ -31,7 +31,7 @@ test('compaction reserve changes after restart and resets without deleting sibli
   await withHost(async host => {
     const original = { compaction: { keepRecentTokens: 6000 }, future: { retain: 7 } };
     const ui = editor(host, { compaction: { reserveTokens: 8000, enabled: true } }, original);
-    const saved = await ui.open('compaction', 'reserveTokens', '9000', 'Back', 'Preview', true);
+    const saved = await ui.open('compaction', 'reserveTokens', 'Edit', '9000', 'Back', 'Preview', true);
     expect(/pending.*restart/i.test(saved)).toBe(true);
     expect(ui.read()).toEqual({ ...original, compaction: { keepRecentTokens: 6000, reserveTokens: 9000 } });
 
@@ -86,7 +86,7 @@ test('declining the preview discards the edited scalar without creating project 
 test('Pi rejects a negative compaction reserve without writing project settings', async () => {
   await withHost(async host => {
     const ui = editor(host, {});
-    const result = await ui.open('compaction', 'reserveTokens', '-1', 'Back', 'Cancel');
+    const result = await ui.open('compaction', 'reserveTokens', 'Edit', '-1', 'Back', 'Cancel');
     expect(/invalid|non.?negative|at least 0|minimum|must be/i.test(result)).toBe(true);
     expect(ui.read()).toBeUndefined();
   });

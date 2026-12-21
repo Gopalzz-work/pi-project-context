@@ -29,7 +29,8 @@ export async function migrate(ctx: ExtensionContext) {
   for (const [id, enabled] of old.saved) {
     const name = names.find(n => key('server', n) === id);
     if (enabled || !name) {
-      notes.push('Unsupported or ambiguous choice: no verified disabled server.');
+      notes.push(enabled ? 'Unsupported: an enabled legacy choice is not a native override.' :
+        'Ambiguous: no exact inherited server match.');
     } else if (Object.hasOwn(existing, name) || old.managed.some(entry => entry.id === id)) {
       notes.push(`Conflict: MCP ${name} already managed. Keep the native value.`);
     } else {

@@ -2,6 +2,7 @@ import { lstatSync, mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSy
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { inert, mask, object } from './capture.ts';
+import { validateMcp, validateSettings } from './validation.ts';
 import { readConfig, validModelId } from './preferences.ts';
 
 export type Document = Record<string, unknown>;
@@ -81,9 +82,8 @@ export function openProject(cwd: string, agent: string, trusted: () => boolean) 
     const model = context.data['compactionModel'];
     if (model !== undefined && !validModelId(model)) throw Error('Invalid summary destination');
     if (Object.keys(context.data).some(k => k !== 'compactionModel')) throw Error('Unknown extension field');
-    const quiet = settings.data['quietStartup'];
-    if (quiet !== undefined && typeof quiet !== 'boolean') throw Error('Invalid quietStartup');
-    if (mcp.data['mcpServers'] !== undefined && !object(mcp.data['mcpServers'])) throw Error('Invalid servers');
+    validateSettings(settings.data, parse(settings.before));
+    validateMcp(mcp.data, parse(mcp.before), mcp.defaults);
     return documents.flatMap(doc => {
       const lines = diff(parse(doc.before), doc.data);
       if (!lines.length) return [];
@@ -95,7 +95,7 @@ export function openProject(cwd: string, agent: string, trusted: () => boolean) 
   let reviewed: string | undefined;
   function preview() {
     const updates = plan();
-    reviewed = JSON.stringify(updates.map(d => d.after));
+    reviewed = JSON.stringify(updates.map(d => [d.file, d.after]));
     if (!updates.length) return '';
     return [`Launch: ${inert(root)}`, ...updates.flatMap(d => [inert(d.file), ...d.lines]),
       'Shared project change. Restart Pi in this directory to verify activation.'].join('\n');
@@ -103,7 +103,7 @@ export function openProject(cwd: string, agent: string, trusted: () => boolean) 
   function save() {
     const updates = plan();
     if (!updates.length) return;
-    if (reviewed !== undefined && reviewed !== JSON.stringify(updates.map(d => d.after))) throw Error('Draft changed');
+    if (reviewed !== JSON.stringify(updates.map(d => [d.file, d.after]))) throw Error('Draft changed');
     const staged = new Set<string>();
     const written: typeof updates = [];
     function verify() {
