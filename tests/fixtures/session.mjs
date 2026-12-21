@@ -25,7 +25,7 @@ const { session } = await createAgentSession({
 });
 // Keep the current menu script separate from the provider and history checks.
 function inspection() {
-  const steps = ['Tools (', 'Search', 'read', 'Cancel'];
+  const steps = ['Resources', 'Search', 'read', 'Cancel'];
   let status = false;
   return {
     uiContext: {
