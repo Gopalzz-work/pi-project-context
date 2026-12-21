@@ -373,9 +373,9 @@ test('Pi expands project-trim only on request and advice leaves project settings
     expect(baseline.includes('disableMcp')).toBe(false);
     expect(expanded.includes('# Project trim')).toBe(true);
     expect(expanded.includes('advice only')).toBe(true);
-    const proposal = JSON.stringify({ projectTrim: 1, disableMcp: ['name'] });
-    const encoded = JSON.stringify(proposal).slice(1, -1);
-    expect(expanded.replaceAll(/\s/g, '').includes(encoded)).toBe(true);
+    // The server name is an example, not part of the proposal schema.
+    const proposal = /\{\\"projectTrim\\":1,\\"disableMcp\\":\[\\"[\w.-]+\\"\]\}/;
+    expect(proposal.test(expanded.replaceAll(/\s/g, ''))).toBe(true);
     for (const file of ['settings.json', 'mcp.json', 'project-context.json']) {
       expect(existsSync(join(cwd, '.pi', file))).toBe(false);
     }
