@@ -1,6 +1,8 @@
 import { getAgentDir, type ExtensionAPI, type ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
 import { describeModel, pickModel, registerCompaction, type Selection } from './compaction.ts';
 import { evidence, observe } from './capture.ts';
+import { indicator } from './pressure.ts';
+import { settings } from './editor.ts';
 import { preferences } from './preferences.ts';
 
 async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
@@ -22,6 +24,7 @@ async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
 
 export function plainContext(pi: ExtensionAPI) {
   const history = observe(pi);
+  const meter = indicator(pi);
   let model: Selection;
   registerCompaction(pi, () => model);
   pi.on('session_start', (_event, ctx) => {
@@ -44,7 +47,9 @@ export function plainContext(pi: ExtensionAPI) {
     let page = args;
 
     for (;;) {
-      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'Compaction model', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'Settings', 'Compaction model', 'Indicator', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (page === 'indicator') return meter.toggle(ctx);
+      if (page === 'settings') { await settings(pi, ctx); return; }
       if (page === 'inspect') {
         const item = history.latest();
         const choice = await ctx.ui.select(item ? evidence(item) : 'No captured request · unavailable', [
