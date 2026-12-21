@@ -14,7 +14,7 @@ export function installPlain(agent: string) {
 
 export type Answer = string | boolean;
 
-export type Dialog = { method: string; text: string; options: readonly string[] };
+export type Dialog = { method: string; text: string; options: readonly string[]; prefill?: string };
 
 export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string | string[], compact: boolean | 'inspect' = false, trusted = false, beforeAnswer?: (dialog: Dialog) => void) {
   const child = spawn(['node', cli, '--mode', 'rpc', '--no-session', '--model', 'offline/probe', trusted ? '--approve' : '--no-approve'], {
@@ -57,7 +57,10 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
         } else if (event.type === 'extension_ui_request') {
           events.push([event.title, event.message, ...(event.options ?? [])].join(' '));
           if (!['select', 'confirm', 'input', 'editor'].includes(event.method)) continue;
-          beforeAnswer?.({ method: event.method, text: [event.title, event.message].join(' '), options: event.options ?? [] });
+          beforeAnswer?.({
+            method: event.method, text: [event.title, event.message].join(' '), options: event.options ?? [],
+            ...(event.method === 'editor' ? { prefill: event.prefill } : {}),
+          });
           const value = answers.shift();
           if (value === undefined) throw new Error('Unexpected dialog');
           const response = { type: 'extension_ui_response', id: event.id };
@@ -65,7 +68,7 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
             menus.push({ title: event.title, options: event.options });
             if (typeof value !== 'string') throw new Error('Expected a menu selection');
             const option = event.options.find((o: string) => o.startsWith(value));
-            if (!option) throw new Error(`Missing test option: ${value}`);
+            if (!option) throw new Error(`Missing test option at menu ${menus.length}`);
             await send({ ...response, value: option });
           } else if (event.method === 'input' || event.method === 'editor') await send({ ...response, value });
           else {

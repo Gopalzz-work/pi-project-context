@@ -9,11 +9,15 @@ const fixture = (file: string) => join(import.meta.dir, file);
 const pkg = resolve(process.env['PI_TEST_PACKAGE'] ?? join(homedir(), '.pi', 'agent', 'install', 'releases',
   '1.10.0', 'node_modules', '@earendil-works', 'pi-coding-agent'));
 
-function createHost(root: string, wire: ReturnType<typeof provider>) {
-  const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+export function requireVerifiedPi(manifest: { name: string; version: string }) {
   if (manifest.name !== '@earendil-works/pi-coding-agent' || manifest.version !== '1.10.0') {
     throw Error('Set PI_TEST_PACKAGE to the installed Pi 1.10.0 package directory');
   }
+}
+
+function createHost(root: string, wire: ReturnType<typeof provider>) {
+  const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+  requireVerifiedPi(manifest);
   const cwd = join(root, 'project with spaces');
   const agent = join(root, 'agent');
   for (const dir of [agent, cwd]) mkdirSync(dir);
