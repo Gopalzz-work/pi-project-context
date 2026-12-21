@@ -1,7 +1,7 @@
 import { drive, installPlain, type Answer } from '../fixtures/rpc.ts';
 import { expect, test } from 'bun:test';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { withHost } from '../fixtures/pi-host.ts';
 import { provider } from '../fixtures/provider.ts';
 import { comparePrefix } from '../fixtures/replay.ts';
@@ -356,19 +356,28 @@ test('saving a different provider does not authorize compaction or fallback', as
   }
 }, 90_000);
 
-test('Pi advertises the trim skill and expands it only on request', async () => {
-  await withHost(async ({ agent, cli, run, wire }) => {
-    const dir = join(agent, 'skills/trim-context');
+test('Pi expands project-trim only on request and advice leaves project settings absent', async () => {
+  await withHost(async ({ agent, cwd, cli, run, wire }) => {
+    installPlain(agent);
+    const dir = join(agent, 'skills/project-trim');
     mkdirSync(dir, { recursive: true });
-    copyFileSync(resolve(import.meta.dir, '../../.pi/skills/trim-context/SKILL.md'), join(dir, 'SKILL.md'));
+    copyFileSync(join(import.meta.dir, '../../.pi/skills/project-trim/SKILL.md'), join(dir, 'SKILL.md'));
     const args = [cli, '--no-session', '--model', 'offline/probe', '--no-approve', '-p'];
     await run([...args, 'hello']);
-    await run([...args, '/skill:trim-context review only']);
+    await run([...args, '/skill:project-trim advice only']);
+    expect(wire.requests.length).toBe(2);
     const baseline = JSON.stringify(wire.requestAt(0).input);
-    const expanded = JSON.stringify(wire.requestAt(1).input);
-    expect(baseline.includes('trim-context')).toBe(true);
-    expect(baseline.includes('# Trim Pi context')).toBe(false);
-    expect(expanded.includes('# Trim Pi context')).toBe(true);
-    expect(expanded.includes('review only')).toBe(true);
+    const expanded = JSON.stringify(wire.requestAt(1).input.slice(1));
+    expect(baseline.includes('project-trim')).toBe(true);
+    expect(baseline.includes('# Project trim')).toBe(false);
+    expect(baseline.includes('disableMcp')).toBe(false);
+    expect(expanded.includes('# Project trim')).toBe(true);
+    expect(expanded.includes('advice only')).toBe(true);
+    // The server name is an example, not part of the proposal schema.
+    const proposal = /\{\\"projectTrim\\":1,\\"disableMcp\\":\[\\"[\w.-]+\\"\]\}/;
+    expect(proposal.test(expanded.replaceAll(/\s/g, ''))).toBe(true);
+    for (const file of ['settings.json', 'mcp.json', 'project-context.json']) {
+      expect(existsSync(join(cwd, '.pi', file))).toBe(false);
+    }
   });
 }, 60_000);
