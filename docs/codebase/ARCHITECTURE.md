@@ -1,5 +1,7 @@
 # Architecture
 
+> Historical v0.1.0 snapshot. For current behavior, see [the module map](../architecture.md) and [configuration](../configuration.md).
+
 ## 1) Architectural Style
 
 An event-driven Pi extension. [index.ts](../../extension/index.ts) calls `plainContext`

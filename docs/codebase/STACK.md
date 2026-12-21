@@ -1,5 +1,7 @@
 # Technology stack
 
+> Historical v0.1.0 snapshot. For current behavior, see [the module map](../architecture.md) and [configuration](../configuration.md).
+
 ## 1) Runtime Summary
 
 | Area | Value | Evidence |

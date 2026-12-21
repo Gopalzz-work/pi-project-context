@@ -1,5 +1,7 @@
 # Testing patterns
 
+> Historical v0.1.0 snapshot. For current behavior, see [the module map](../architecture.md) and [configuration](../configuration.md).
+
 ## 1) Test Stack and Commands
 
 Bun runs the suites with `bun:test` assertions. Node runs Pi and the SDK probes.
@@ -40,7 +42,7 @@ If the Pi package check fails, verify `PI_TEST_PACKAGE` points to the package, n
 At `e0b0c36`, `bun test tests/integration` passed 19 tests: 12 menu, 2 prefix, 5 startup.
 [CI](../../.github/workflows/ci.yml) requires at least 19 passing tests on each OS.
 It excludes skipped and filtered cases from the JUnit count. It does not measure percentage coverage.
-[The picker probe](../../tests/fixtures/menu-focus.mjs) sends keys to a component;
+[The picker probe](../../tests/fixtures/overview-probe.mjs) sends keys to a component;
 it does not establish how a real terminal displays it.
 
 ## 6) Evidence

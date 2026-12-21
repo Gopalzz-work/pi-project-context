@@ -19,13 +19,18 @@ The type check generates SDK paths in ignored `build/`. It checks the extension 
 then checks all TypeScript tests, fixtures and the verification script with Bun declarations.
 CI rejects skipped tests and requires at least 19 passing cases.
 The suite runs real Pi processes against disposable settings and loopback servers. It checks menu
-actions, filtering, project isolation, replay, skill loading, summary routing and failures.
-Do not use live credentials or publish request bodies. The workflow runs the same checks on Windows and Linux.
+actions, project isolation, native saves, exposure, privacy, replay, summary routing and failure recovery.
+Do not use live credentials or publish request bodies. Run `actionlint` for workflow changes.
+Review [the native matrix](advanced-50-evidence.md), [transport evidence](transport.md) and [overview probe](overview-41-evidence.md).
 
 ## Interactive check before release
 
-In a trusted checkout, run `pi -e ./extension/index.ts` without a second installed copy.
-Open `/context`. Check the seven groups, search and theme selection. Stage a tool filter and cancel it.
-Check `/context status`. Select another compaction model, apply it and check that the chat model did not change.
-Restore **Follow chat model**. Exit without sending prompts. Repeat on each target OS.
-Record any keyboard or display issues. RPC tests do not replace this check.
+Use a disposable Pi 1.10.0 agent directory, synthetic settings and loopback endpoints only.
+Load one copy of `extension/index.ts`. Repeat on Windows and Linux.
+
+1. Open `/context` before chat. Check the unknown and empty states. Resize and change theme.
+2. After a synthetic tool turn, search the inspector. Verify the result order and redaction. Return with Back.
+3. Compare retained requests. Check the usage and compaction views. Toggle the indicator without replacing the footer.
+4. Cancel a draft, then save a reversible setting once. Check the path, restart in that directory and reset it.
+5. Verify the selected summary model and separate approval. Refuse a different provider and check for no fallback.
+6. Exit without sending extra prompts. Check request counts, project documents and agent settings. Record only sanitized results.

@@ -1,12 +1,14 @@
 # Codebase structure
 
+> Historical v0.1.0 snapshot. For current behavior, see [the module map](../architecture.md) and [configuration](../configuration.md).
+
 ## 1) Top-Level Map
 
 | Path | Purpose | Starting point |
 | --- | --- | --- |
 | `extension/` | Files loaded by Pi and the strict compiler config | [index.ts](../../extension/index.ts) |
 | `tests/` | Type check, integration suites and disposable host fixtures | [Testing](TESTING.md) |
-| `.pi/skills/` | Optional recommendation skill, separate from the extension | [trim-context](../../.pi/skills/trim-context/SKILL.md) |
+| `.pi/skills/` | Optional recommendation skill, separate from the extension | [project-trim](../../.pi/skills/project-trim/SKILL.md) |
 | `.github/workflows/` | Windows and Linux checks | [ci.yml](../../.github/workflows/ci.yml) |
 | `docs/` | Specifications, plans, decisions, guides and verification | [Handoff](../HANDOFF.md) |
 | `build/` | Generated local paths, not an installation source | [typecheck.ts](../../tests/typecheck.ts) |
@@ -15,7 +17,7 @@
 
 Pi discovers [index.ts](../../extension/index.ts) in the installed extension directory
 or loads it with `pi -e ./extension/index.ts`. It registers `/context`, not a standalone
-CLI or worker. The [skill](../../.pi/skills/trim-context/SKILL.md) can suggest a draft;
+CLI or worker. The [skill](../../.pi/skills/project-trim/SKILL.md) can suggest a draft;
 it does not replace the command.
 
 ## 3) Module Boundaries
@@ -29,7 +31,7 @@ Loopback servers belong in [fixtures](../../tests/fixtures/), not in the extensi
 
 Modules use lowercase names and relative imports with `.ts` extensions.
 Tests use `tests/integration/*.test.ts`. Multiword fixtures include
-[pi-host.ts](../../tests/fixtures/pi-host.ts) and [menu-focus.mjs](../../tests/fixtures/menu-focus.mjs).
+[pi-host.ts](../../tests/fixtures/pi-host.ts) and [overview-probe.mjs](../../tests/fixtures/overview-probe.mjs).
 The generated paths in [tests/typecheck.ts](../../tests/typecheck.ts) resolve host packages, not local aliases.
 
 ## 5) Evidence
