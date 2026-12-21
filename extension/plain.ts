@@ -1,9 +1,10 @@
-import { getAgentDir, type ExtensionAPI, type ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
-import { describeModel, pickModel, registerCompaction, type Selection } from './compaction.ts';
-import { evidence, observe } from './capture.ts';
+import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
+import { registerCompaction } from './compaction.ts';
+import { observe } from './capture.ts';
+import { inspect } from './explorer.ts';
 import { indicator } from './pressure.ts';
 import { settings } from './editor.ts';
-import { preferences } from './preferences.ts';
+import { migrate } from './migration.ts';
 
 async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
   const rows = [
@@ -25,15 +26,7 @@ async function resources(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
 export function plainContext(pi: ExtensionAPI) {
   const history = observe(pi);
   const meter = indicator(pi);
-  let model: Selection;
-  registerCompaction(pi, () => model);
-  pi.on('session_start', (_event, ctx) => {
-    try {
-      model = preferences(getAgentDir(), ctx.cwd).compactionModel;
-    } catch {
-      model = null;
-    }
-  });
+  const summary = registerCompaction(pi);
 
   return async (ctx: ExtensionCommandContext, args: string) => {
     if (/^trim(?:\s|$)/.test(args)) {
@@ -41,27 +34,22 @@ export function plainContext(pi: ExtensionAPI) {
       return;
     }
     if (args === 'status') {
-      ctx.ui.notify(`Active tools (${pi.getActiveTools().length}) · Compaction: ${describeModel(model)}`, 'info');
+      ctx.ui.notify(`Active tools (${pi.getActiveTools().length}) · Compaction: ${summary.status()}`, 'info');
       return;
     }
     let page = args;
 
     for (;;) {
-      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'Settings', 'Compaction model', 'Indicator', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'Settings', 'Compaction model', 'Indicator', 'Migrate', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (page === 'migrate') return migrate(ctx);
       if (page === 'indicator') return meter.toggle(ctx);
       if (page === 'settings') { await settings(pi, ctx); return; }
       if (page === 'inspect') {
-        const item = history.latest();
-        const choice = await ctx.ui.select(item ? evidence(item) : 'No captured request · unavailable', [
-          'Cancel', 'Back', 'Clear captures', ...item?.segments.map(s => `${s.path} · ${s.bytes} B · ${s.text}`) ?? [],
-        ]);
-        if (choice === 'Clear captures') { history.clear(); continue; }
-        if (choice !== 'Back') return;
+        if (await inspect(ctx, history) !== 'Back') return;
       } else if (page === 'resources') {
         if (await resources(pi, ctx) !== 'Back') return;
       } else if (page === 'compaction model' || page === 'compaction') {
-        model = await pickModel(ctx, model);
-        return;
+        return summary.edit(ctx);
       } else return;
       page = '';
     }

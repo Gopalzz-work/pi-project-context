@@ -1,13 +1,16 @@
 import { compact, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 
 import { validModelId } from './preferences.ts';
+import { projectModel } from './project.ts';
+import { confirmDraft, draft } from './editor.ts';
+import { inert } from './capture.ts';
 
 // Undefined follows Pi. Null means that reading the saved selection failed.
 export type Selection = string | undefined | null;
 const followChat = 'Follow chat model';
 
 export function describeModel(id: Selection) {
-  return id === null ? 'Unavailable · choose a model' : id ?? followChat;
+  return id === null ? 'Unavailable · choose a model' : inert(id ?? followChat);
 }
 
 function models(ctx: ExtensionContext) {
@@ -24,21 +27,42 @@ function models(ctx: ExtensionContext) {
   return options;
 }
 
-export async function pickModel(ctx: ExtensionContext, current: Selection) {
+async function pickModel(ctx: ExtensionContext, current: Selection) {
   const options = models(ctx);
   const selected = await ctx.ui.select(
     `Compaction: ${describeModel(current)}\nThe selected provider receives conversation history for manual and automatic summaries.`,
     ['Back', followChat, ...Array.from(options.keys()).toSorted()]);
-  if (selected === followChat) return undefined;
-  return selected && options.has(selected) ? selected : current;
+  if (selected === followChat) return { id: undefined };
+  return selected && options.has(selected) ? { id: selected } : undefined;
 }
 
-export function registerCompaction(pi: ExtensionAPI, selection: () => Selection) {
+export function registerCompaction(pi: ExtensionAPI) {
+  let session: { id: string | undefined } | undefined;
+  let project: Selection;
+  let consent: string | undefined;
+  let generation = 0;
+  function reset() {
+    session = undefined;
+    project = undefined;
+    consent = undefined;
+    generation++;
+  }
+  const selection = () => session ? session.id : project;
+  pi.on('session_start', (_event, ctx) => {
+    reset();
+    try {
+      project = projectModel(ctx.cwd, ctx.isProjectTrusted());
+    } catch {
+      project = null;
+    }
+  });
+  pi.on('session_shutdown', reset);
+  pi.on('model_select', () => { consent = undefined; generation++; });
   pi.on('session_before_compact', async (event, ctx) => {
     const id = selection();
     if (id === undefined) return;
     if (id === null) {
-      ctx.ui.notify('Cannot read preferences. Choose a compaction model in /context.', 'warning');
+      ctx.ui.notify('Cannot read project-context.json. Choose a session model in /context compaction.', 'warning');
       return { cancel: true };
     }
     if (event.signal.aborted) return { cancel: true };
@@ -47,6 +71,16 @@ export function registerCompaction(pi: ExtensionAPI, selection: () => Selection)
       if (!model) {
         ctx.ui.notify(`Compaction model unavailable: ${id}. Choose another model in /context.`, 'warning');
         return { cancel: true };
+      }
+      if (model.provider !== ctx.model?.provider && consent !== id) {
+        const revision = generation;
+        if (!ctx.hasUI || !await ctx.ui.confirm('Allow summary provider?',
+          `Send conversation history to ${inert(id)} for this session? Refuse to stop compaction.`) ||
+          revision !== generation || event.signal.aborted) {
+          if (ctx.hasUI) ctx.ui.notify('Compaction cancelled. Choose Follow chat model to continue.', 'warning');
+          return { cancel: true };
+        }
+        consent = id;
       }
       // Pi prepares the cut and validates the summary. The registry resolves this provider's credentials.
       const compaction = await compact(event.preparation, model, undefined, undefined,
@@ -61,4 +95,36 @@ export function registerCompaction(pi: ExtensionAPI, selection: () => Selection)
       return { cancel: true };
     }
   });
+
+  function status() {
+    const origin = session ? 'session' : project === undefined ? 'default' : 'project';
+    return `Effective: ${describeModel(selection())} · ${origin}\nProject: ${describeModel(project)} · Session: ${session ? describeModel(session.id) : 'not set'}`;
+  }
+  async function edit(ctx: ExtensionContext) {
+    const chat = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : 'unavailable';
+    const current = selection();
+    const route = current && current !== consent && !current.startsWith(encodeURIComponent(ctx.model?.provider ?? '') + '/')
+      ? ' · destination consent required' : '';
+    const action = await ctx.ui.select(`Chat: ${inert(chat)}\n${status()}${route}`,
+      ['Session', 'Project', 'Clear session override', 'Cancel']);
+    if (action === 'Clear session override') session = undefined;
+    else if (action === 'Session') {
+      const next = await pickModel(ctx, current);
+      if (!next) return;
+      session = next;
+    } else if (action === 'Project') {
+      const pending = draft(ctx);
+      if (!pending) return;
+      const next = await pickModel(ctx, project);
+      if (!next) return;
+      if (next.id) pending.context['compactionModel'] = next.id;
+      else delete pending.context['compactionModel'];
+      if (!await confirmDraft(ctx, pending)) return;
+      project = next.id;
+    } else return;
+    generation++;
+    consent = undefined;
+    ctx.ui.notify(status(), 'info');
+  }
+  return { edit, status };
 }
