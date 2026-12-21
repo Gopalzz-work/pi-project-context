@@ -16,7 +16,7 @@ export type Answer = string | boolean;
 
 export type Dialog = { method: string; text: string; options: readonly string[] };
 
-export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string | string[], compact = false, trusted = false, beforeAnswer?: (dialog: Dialog) => void) {
+export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string | string[], compact: boolean | 'inspect' = false, trusted = false, beforeAnswer?: (dialog: Dialog) => void) {
   const child = spawn(['node', cli, '--mode', 'rpc', '--no-session', '--model', 'offline/probe', trusted ? '--approve' : '--no-approve'], {
     cwd, env, stdin: 'pipe', stdout: 'pipe', stderr: 'ignore',
   });
@@ -87,6 +87,12 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
         } else if (event.type === 'response' && event.command === 'compact') {
           events.push(event.success ? 'Compacted' : `Compaction failed: ${event.error}`);
           if (event.data?.firstKeptEntryId) events.push('Kept boundary');
+          if (compact === 'inspect') {
+            compact = false;
+            phase = 'menu';
+            await send({ type: 'prompt', message: `/${command} compaction` });
+            continue;
+          }
           phase = 'second';
           await send({ type: 'prompt', message: 'second' });
         }
