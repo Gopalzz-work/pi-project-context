@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
 import { registerCompaction } from './compaction.ts';
 import { observe } from './capture.ts';
-import { inspect } from './explorer.ts';
+import { differences, inspect } from './explorer.ts';
 import { indicator } from './pressure.ts';
 import { mcp, settings } from './editor.ts';
 import { migrate } from './migration.ts';
@@ -41,7 +41,8 @@ export function plainContext(pi: ExtensionAPI) {
     let page = args;
 
     for (;;) {
-      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Resources', 'MCP', 'Settings', 'Compaction model', 'Indicator', 'Migrate', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (!page) page = (await ctx.ui.select('Project context', ['Inspect', 'Diff', 'Resources', 'MCP', 'Settings', 'Compaction model', 'Indicator', 'Migrate', 'Cancel']))?.toLowerCase() ?? 'cancel';
+      if (page === 'diff') return differences(ctx, history);
       if (page === 'migrate') return migrate(ctx);
       if (page === 'indicator') return meter.toggle(ctx);
       if (page === 'mcp') { await mcp(pi, ctx); return; }

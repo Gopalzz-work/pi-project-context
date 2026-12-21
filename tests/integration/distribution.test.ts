@@ -54,7 +54,7 @@ test('rank each observed segment once and round duplicate Unicode messages separ
     ['Instructions', 3], ['Unclassified', 1],
   ]);
   for (const group of groups) {
-    expect(group.tokens).toBe(expected.get(group.name));
+    expect(expected.get(group.name)).toBe(group.tokens);
     expect(group.count).toBe(group.name === 'Messages' ? 2 : 1);
     expect(group.percent).toBeCloseTo(100 * group.tokens / 62, 0);
     expected.delete(group.name);
