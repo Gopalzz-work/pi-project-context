@@ -14,9 +14,11 @@ export function installPlain(agent: string) {
 
 export type Answer = string | boolean;
 
+export type Step = string | { type: 'prompt'; message: string } | { type: 'compact' | 'new_session' };
+
 export type Dialog = { method: string; text: string; options: readonly string[] };
 
-export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string | string[], compact = false, trusted = false, beforeAnswer?: (dialog: Dialog) => void) {
+export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string | Step[], compact = false, trusted = false, beforeAnswer?: (dialog: Dialog) => void) {
   const child = spawn(['node', cli, '--mode', 'rpc', '--no-session', '--model', 'offline/probe', trusted ? '--approve' : '--no-approve'], {
     cwd, env, stdin: 'pipe', stdout: 'pipe', stderr: 'ignore',
   });
@@ -34,6 +36,17 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
   let command = '';
   let commands: string[] = [];
   let phase = 'start';
+  // A chat prompt can return before its provider response. Wait for agent_settled.
+  const next = async () => {
+    const step = pending.shift() ?? `/${command}`;
+    if (typeof step === 'string') {
+      phase = 'menu';
+      await send({ type: 'prompt', message: step });
+    } else {
+      phase = step.type === 'prompt' ? 'chat' : 'step';
+      await send(step);
+    }
+  };
   try {
     await send({ type: 'get_commands' });
     for await (const chunk of child.stdout) {
@@ -47,13 +60,16 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
           command = event.data.commands.find((c: { sourceInfo: { path: string } }) =>
             c.sourceInfo.path.replaceAll('\\', '/').endsWith('/extension/index.ts'))?.name;
           if (!command) throw new Error('No manager command');
-          phase = turns ? 'first' : 'menu';
-          await send({ type: 'prompt', message: turns ? 'first' : pending.shift() ?? `/${command}` });
+          if (turns) {
+            phase = 'first';
+            await send({ type: 'prompt', message: 'first' });
+          } else await next();
+        } else if (phase === 'step' && event.type === 'response' && ['compact', 'new_session'].includes(event.command)) {
+          if (!event.success || event.data?.cancelled) throw new Error('RPC session action failed');
+          await next();
         } else if (event.type === 'agent_settled') {
-          if (phase === 'first') {
-            phase = 'menu';
-            await send({ type: 'prompt', message: pending.shift() ?? `/${command}` });
-          } else if (phase === 'second') child.stdin.end();
+          if (phase === 'first' || phase === 'chat') await next();
+          else if (phase === 'second') child.stdin.end();
         } else if (event.type === 'extension_ui_request') {
           events.push([event.title, event.message, ...(event.options ?? [])].join(' '));
           if (!['select', 'confirm', 'input', 'editor'].includes(event.method)) continue;
@@ -76,7 +92,7 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
         } else if (event.type === 'response' && event.command === 'prompt' && phase === 'menu') {
           if (!event.success) throw new Error('Manager command failed');
           if (pending.length) {
-            await send({ type: 'prompt', message: pending.shift() });
+            await next();
           } else if (compact) {
             phase = 'compact';
             await send({ type: 'compact', customInstructions: 'Preserve the checklist' });
