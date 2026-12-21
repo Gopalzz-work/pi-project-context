@@ -1,5 +1,7 @@
 # Codebase concerns
 
+> Historical v0.1.0 snapshot. For current behavior, see [the module map](../architecture.md) and [configuration](../configuration.md).
+
 ## 1) Top Risks (Prioritized)
 
 | Priority | Risk and impact | What to check |

@@ -1,27 +1,22 @@
 # pi-project-context module map
 
-Pi loads [the extension](../extension/index.ts) into its own process.
-Pi owns trust, resource loading, live connections and the conversation.
-The extension changes what the current session can use. A confirmed project save can
-also change what Pi loads on the next start.
+Pi loads [index.ts](../extension/index.ts). The command resolves naming collisions.
+[plain.ts](../extension/plain.ts) dispatches the screens. Pi owns trust, resource loading,
+connections and the conversation. See [spec #26](https://github.com/Gopalzz-work/pi-project-context/issues/26).
 
-| Module | Responsibility | Local dependencies |
-| --- | --- | --- |
-| [index.ts](../extension/index.ts) | Register `/context`, report command name collisions and translate save errors into notifications. | plain, startup |
-| [plain.ts](../extension/plain.ts) | Build the inventory, edit a draft, apply filters and handle Pi events. | compaction, preferences, startup |
-| [compaction.ts](../extension/compaction.ts) | Pick a model and pass Pi's prepared history to the selected provider for summaries. | preferences |
-| [startup.ts](../extension/startup.ts) | Plan changes to package and MCP settings; check previously managed entries. | preferences |
-| [preferences.ts](../extension/preferences.ts) | Resolve the project, hash resource keys, validate and replace files, and attempt rollback on failure. | Node built-ins only |
+| Modules in extension/ | Responsibility |
+| --- | --- |
+| capture.ts, accounting.ts | Read preparation and status events. Sanitize and bound observations. Classify, estimate and compare. |
+| overview.ts, picker.ts, explorer.ts | Navigate with keyboard or RPC. Display evidence and gaps without changing provider input. |
+| pressure.ts, usage.ts | Separate context occupancy and optional status from observed response counters. |
+| aggregate.ts | Opt-in project counts and conservative optimization reports. |
+| schema.ts, validation.ts | Pinned native contracts, variant and scope checks. Compare against tests/native-1.10.0.json. |
+| editor.ts, advanced.ts | Visual and JSON controls for one project draft. |
+| project.ts | Check trust, paths and revisions. Preview, stage, replace and attempt conflict-safe recovery. |
+| review.ts, migration.ts | Resolve explicit recommendations or legacy conversions locally. Use native confirmation. |
+| compaction.ts | Select session or project model, check consent and use Pi's history preparation. |
+| preferences.ts, startup.ts | Legacy format, tests and compatibility helpers. Legacy resource selections no longer drive startup. |
 
-## What changes when?
-
-- **Toggle:** edit the draft. **Cancel** discards it. **Back** keeps it.
-- **Apply:** use the draft in this session. It does not stop a server or unload code.
-- **Save for project:** confirm the scope, save private preferences and apply the draft.
-  At a trusted project root, this can also write native overrides. Restart in that folder.
-- **Compaction:** use Pi's default unless a separate summary model is selected.
-  A failed selection does not fall back to a different provider.
-
-See the [traced save flow](codebase/ARCHITECTURE.md), [configuration](configuration.md)
-and [integration boundaries](codebase/INTEGRATIONS.md). The [plain Pi decision](adr/0008-plain-pi.md)
-supersedes the launcher; [project overrides](adr/0009-native-project-overrides.md) retain Pi's startup process.
+See [configuration](configuration.md), [native evidence](native-coverage.md) and [transport limits](transport.md).
+The old runtime filter architecture is historical. ADRs 0008–0011 describe plain Pi, native overrides,
+summary routing and conflict-safe reset.

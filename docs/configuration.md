@@ -1,62 +1,57 @@
-# Project preferences
+# Project configuration
 
-Open `/context`. If another extension uses that name, Pi assigns a suffix. Use the command
-shown in the **Project choices** notification, including the suffix for `status` or `trim`.
+## Project startup
 
-## Resource filters
+Pi selects the launch directory. The extension does not infer a Git root, grant trust or edit agent settings.
+Without trust, native project editing is unavailable. Read the exact path in the preview.
+Only a native confirmation saves the reviewed changes. A no-op creates no document.
 
-Choose a group or use **Search**. Select an item to toggle it. An asterisk marks a staged change.
-**Enable all** and **Disable all** affect current group members. A parent filter takes precedence
-over individual choices. **Back** keeps the draft. **Refresh** updates the inventory after a server connects.
-For themes, choose one theme in interactive Pi.
+| Document | Controls |
+| --- | --- |
+| `.pi/settings.json` | Settings, Resources → Edit resources, or Advanced JSON |
+| `.pi/mcp.json` | MCP, server and tool exposure, or Advanced JSON |
+| `.pi/project-context.json` | Only the optional `compactionModel` provider/model selection |
 
-The token estimate counts about one token per four UTF-8 bytes of selected full tool schemas.
-It does not measure provider usage, skill text, conversation history or cache hits.
+The editor shows inherited values, the draft and available loaded settings. A configured value is not proof of activation.
+Global-only and unsupported fields are read only. Never run a project command to validate an edit.
+Use environment references such as `$SAMPLE` for new header, environment and OAuth secret values.
+Do not put secrets into other fields. Treat package URLs, arguments and shell commands as sensitive.
+Preserve masked placeholders in Advanced JSON. Review unknown fields: Pi may ignore them.
 
-### Draft a trim
+### Resource filters
 
-Use `/context trim tool:name skill:name` with one or more exact, case-sensitive names.
-Use letters, digits, underscores, dots and hyphens. The command stages filters, not toggles.
-It rejects the entire draft for an unknown, duplicate, inactive or blocked target, or for the trim skill itself.
-Use the regular menu for names that require disambiguation. The command does not apply or save preferences automatically.
+Read the [native rules](native-coverage.md). Plain tool names replace, signed names modify and an empty list disables built-ins.
+A CLI flag can override settings. Reload need not remove a tool. Restart Pi and check loaded tools and a later request.
+Project resource paths combine with agent paths. Relative entries resolve at their own settings file.
+Package filters work within a manifest. Review the source and autoload flag before replacing a package.
+Removing a path cannot always disable inherited resources. The extension does not block execution.
+
+For inherited MCP servers, Disable adds only an enable flag. A complete definition replaces the inherited one.
+Do not copy private connection details. Direct, codemode, deferred and hidden exposure have different discovery behavior.
+Check live connections in `/mcp`. Another extension can replace native MCP. Old results may remain in conversation history.
+
+### Save and undo
+
+Reset removes the selected override. Review a new draft if another editor changes the file.
+Pi replaces staged files one at a time. This is not a cross-file transaction. Recovery restores only unchanged writes.
+See [backup and recovery](compatibility.md#recovery).
 
 ## Compaction
 
-**Compaction model** lists the session's scoped models or, without a scope, Pi's available models.
-The picker omits virtual routers because they can send history to a different provider.
-Choose a provider that may process the conversation. Check that the model can accept the history.
-Pi still decides when to compact, which messages to summarize and which recent messages to keep.
-The selection applies to automatic compaction and `/compact [instructions]`, not to chat or branch summaries.
+A session choice wins over the project, then Pi follows chat. The session choice is temporary.
+Only the summary model has this exception. Thresholds remain native settings for the active chat model.
+A separate summary destination needs separate approval. Refusal or failure stops compaction.
+Choose Follow chat model or correct the selected destination.
 
-If Pi cannot read preferences, select a model or **Follow chat model** before compaction.
-If compaction fails, check provider access and context capacity. Select another model or **Follow chat model**.
-Use `/context status` to compare the active model with the saved one.
+## Inspection and local history
 
-## Save and undo
+Capture is passive. The session retains up to 20 masked observations, limited to 128 KiB per record
+and 1 MiB total in encoded form. Clear captures or leave the session to discard them.
+A preparation event cannot prove delivery. Summary and auxiliary traffic may be invisible.
+Distribution sums each complete displayed JSON value once, rounded up at four UTF-8 bytes per estimated token.
+It excludes partial items and outer envelopes. It does not reconcile estimates to a provider bill.
 
-- **Apply** changes this session. **Cancel** discards the draft.
-- **Save for project** applies and saves the complete draft, including earlier session changes.
-  Check the project path, files and model before confirmation. If another session saves first, reload and review again.
-- Restore individual choices to undo a change. **Settings → Reset to Pi defaults** stages removal of all overrides,
-  including the compaction model. Save to make the reset permanent.
-
-### Project startup
-
-Start Pi at the trusted project root. **Save for project** writes package filters to `.pi/settings.json`
-and configured server overrides to `.pi/mcp.json`. A user-level server needs only `{"enabled": false}`.
-Pi keeps its connection details in your agent directory. Package filters can include local paths.
-Review these files before sharing them. Restart Pi in the same folder to use the overrides.
-
-An existing private filter does not change startup automatically. Open `/context` and select **Save for project** to migrate it.
-Outside a trusted project root, saves are private only. Return to the trusted root to remove a managed startup override.
-Pi reads native files from its launch folder, not from a parent worktree.
-
-Individual tool, skill, prompt, extension and theme choices stay private. So do temporary packages,
-servers registered only by extensions, and the compaction model. **Apply** never unloads code or stops a connection.
-
-### Private preferences
-
-Personal preferences live under `~/.pi/agent/pi-context/` or the selected Pi agent directory.
-The file name is a hash of the Git worktree root. Outside Git, the nearest folder with
-`.pi/settings.json` defines the project. Otherwise Pi uses the launch folder.
-The file stores hashed resource keys, undo information for startup overrides and the selected provider/model ID. It contains no provider credentials.
+Local history in Diff is off by default. Enable it to keep the last 20 compatible count records
+under the agent directory's `pi-context-counts/`. The project key and model/estimator compatibility key
+are hashed. Only fixed category totals, numerical metadata and timestamps are stored. Disable stops new records.
+Clear removes the selected project's counts. A changed model, missing baseline or partial capture does not establish savings.
