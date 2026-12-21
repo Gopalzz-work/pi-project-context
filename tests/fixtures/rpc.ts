@@ -14,7 +14,9 @@ export function installPlain(agent: string) {
 
 export type Answer = string | boolean;
 
-export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string, compact = false, trusted = false) {
+export type Dialog = { method: string; text: string; options: readonly string[] };
+
+export async function drive(cwd: string, env: Record<string, string | undefined>, answers: Answer[], turns: boolean, cli: string, input?: string, compact = false, trusted = false, beforeAnswer?: (dialog: Dialog) => void) {
   const child = spawn(['node', cli, '--mode', 'rpc', '--no-session', '--model', 'offline/probe', trusted ? '--approve' : '--no-approve'], {
     cwd, env, stdin: 'pipe', stdout: 'pipe', stderr: 'ignore',
   });
@@ -52,6 +54,7 @@ export async function drive(cwd: string, env: Record<string, string | undefined>
         } else if (event.type === 'extension_ui_request') {
           events.push([event.title, event.message, ...(event.options ?? [])].join(' '));
           if (!['select', 'confirm', 'input', 'editor'].includes(event.method)) continue;
+          beforeAnswer?.({ method: event.method, text: [event.title, event.message].join(' '), options: event.options ?? [] });
           const value = answers.shift();
           if (value === undefined) throw new Error('Unexpected dialog');
           const response = { type: 'extension_ui_response', id: event.id };
