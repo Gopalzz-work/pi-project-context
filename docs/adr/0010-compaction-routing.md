@@ -15,7 +15,14 @@ Keep the [current hook](../../extension/compaction.ts). Pass Pi's prepared histo
 instructions and abort signal to Pi's compaction function. Use the registry for the
 selected provider. Cancel if that selection fails or cannot be resolved.
 
-TODO(owner): confirm reason
+For [spec #26](https://github.com/Gopalzz-work/pi-project-context/issues/26), resolve the session override first.
+An explicit Follow chat model bypasses the project choice. Clearing the override restores that choice.
+Read only the provider and model from the trusted launch directory's `.pi/project-context.json`.
+Without a choice, follow chat. An invalid choice must stop compaction.
+
+A shared project can name a provider without the user's knowledge. Before routing history to
+a different provider, require direct consent for that destination. Reset consent on a change of
+destination or session. Without UI or approval, cancel. Do not retry with the chat model.
 
 ## Alternatives
 
