@@ -5,14 +5,33 @@ It does not register a model-visible tool, run a proxy or send a measurement pro
 
 ## Install
 
-Download and extract [pi-project-context-0.2.0.zip](https://github.com/Gopalzz-work/pi-project-context/releases/download/v0.2.0/pi-project-context-0.2.0.zip).
+Install the **whole package** to get both `/context` and `/skill:project-trim` in every project.
+If you installed either resource manually, first move that copy outside Pi's discovery folders.
+See [migration and recovery](docs/compatibility.md).
 
-1. Copy all TypeScript files from [extension/](extension/) to `~/.pi/agent/extensions/pi-project-context/`. Load only one copy.
-2. Optionally copy [.pi/skills/project-trim/](.pi/skills/project-trim/) into `~/.pi/agent/skills/`.
-3. Start Pi in the intended project folder. Enter **/context**. If Pi assigns a suffix, use the command shown in **Project choices**.
+Install the tagged release from GitHub:
 
-For a one-time trial, run `pi -e ./extension/index.ts` in a trusted checkout instead.
-**Upgrading?** Read [migration and recovery](docs/compatibility.md) first. Session resource filters no longer apply.
+```sh
+pi install git:github.com/Gopalzz-work/pi-project-context@v0.2.1
+```
+
+Or use the [v0.2.1 ZIP](https://github.com/Gopalzz-work/pi-project-context/releases/download/v0.2.1/pi-project-context-0.2.1.zip) instead:
+
+1. Extract the `pi-project-context` folder to a permanent location. Keep `package.json`, `extension/` and `.pi/skills/project-trim/` together.
+2. From its parent folder, run the command below. Replace the folder name if necessary. Pi uses the files in place.
+
+   ```sh
+   pi install ./pi-project-context
+   ```
+
+After either installation, start Pi in your project. Enter `/context`. If Pi assigns a suffix, use the command shown in **Project choices**.
+
+For one session, use `pi -e ./pi-project-context` from the same parent folder.
+To remove the local package, run `pi remove ./pi-project-context` there.
+
+The [v0.2.0 ZIP](https://github.com/Gopalzz-work/pi-project-context/releases/download/v0.2.0/pi-project-context-0.2.0.zip) predates the package manifest.
+For that version only, copy the TypeScript files into `~/.pi/agent/extensions/pi-project-context/`
+and the `project-trim` skill folder into `~/.pi/agent/skills/`.
 
 ## Read the evidence
 
@@ -36,7 +55,7 @@ To undo a new override, select **Reset** on that server and confirm the preview.
 Use **/context resources** for native resource lists and **/context settings** for other settings.
 [Configuration and undo](docs/configuration.md) explains replacement, trust and restart limits.
 
-With the optional skill, try `/skill:project-trim advice only`. To request a native preview for
+With the bundled skill, try `/skill:project-trim advice only`. To request a native preview for
 an exact, nonessential inherited server, use `/skill:project-trim review sample`.
 Only a native confirmation can save. The skill cannot approve the change.
 

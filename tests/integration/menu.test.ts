@@ -356,6 +356,18 @@ test('saving a different provider does not authorize compaction or fallback', as
   }
 }, 90_000);
 
+test('one Pi package install provides the context menu and project-trim outside the checkout', async () => {
+  await withHost(async ({ agent, cwd, env, cli, run, wire }) => {
+    await run([cli, 'install', join(import.meta.dir, '../..')]);
+    const result = await drive(cwd, env, ['Cancel'], false, cli);
+    expect(result.command).toMatch(/^context(?::[0-9]+)?$/);
+    expect(result.commands.filter(name => name === 'skill:project-trim')).toHaveLength(1);
+    expect(existsSync(join(agent, 'skills/project-trim'))).toBe(false);
+    expect(existsSync(join(cwd, '.pi'))).toBe(false);
+    expect(wire.requests).toHaveLength(0);
+  });
+}, 60_000);
+
 test('Pi expands project-trim only on request and advice leaves project settings absent', async () => {
   await withHost(async ({ agent, cwd, cli, run, wire }) => {
     installPlain(agent);

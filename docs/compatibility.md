@@ -7,8 +7,8 @@ and [transport coverage](transport.md). Do not install a launcher or a second co
 
 1. Stop Pi. Keep a private backup of the old extension, its skill, the agent's `pi-context/` directory
    and each project's `.pi/settings.json` and `.pi/mcp.json`. Keep credentials out of Git.
-2. Replace the old extension directory with the current TypeScript files. Remove the old
-   `trim-context` skill from active discovery. Install `project-trim` only if you want its normal advertisement.
+2. Move the old extension and `trim-context` skill outside Pi's discovery folders.
+   [Install the package](../README.md#install). Pi now loads `project-trim` with the extension.
 3. Start Pi in the desired launch directory. **No session resource filters apply.**
    Native entries, including existing package filters and disabled servers, remain authoritative.
    The old private model selection is inactive. Check the summary destination before compaction.

@@ -1,6 +1,9 @@
 # pi-project-context module map
 
-Pi loads [index.ts](../extension/index.ts). The command resolves naming collisions.
+[package.json](../package.json) declares [index.ts](../extension/index.ts) and the
+[project-trim skill](../.pi/skills/project-trim/SKILL.md) as separate Pi resources in one package.
+Pi discovers both at install time. The extension does not copy files into the user's skill directory.
+The command resolves naming collisions.
 [plain.ts](../extension/plain.ts) dispatches the screens. Pi owns trust, resource loading,
 connections and the conversation. See [spec #26](https://github.com/Gopalzz-work/pi-project-context/issues/26).
 

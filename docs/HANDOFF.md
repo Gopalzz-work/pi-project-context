@@ -1,39 +1,26 @@
-# pi-project-context — 2026-12-21 — `main`
+# pi-project-context — 2026-12-29 — `release/0.2.1`
 
-- Done: [PR #55](https://github.com/Gopalzz-work/pi-project-context/pull/55) merged to main at `83c8f8e`. #26 and all 28 child tickets closed.
-- Verification: [CI at ed87a05](https://github.com/Gopalzz-work/pi-project-context/actions/runs/50867407527) passed 172 tests on each OS, TypeScript, Oxlint and actionlint.
-- Next: no release without a separate decision. See the [acceptance map](acceptance-54.md).
-- Gotchas: the project is the trusted launch directory. Use [migration and recovery](compatibility.md).
-- Unverified: Cubic skipped its rerun due to quota. Independent review checked the final fixes.
+## Done
 
-## Previous snapshot — v0.1.0
+- [v0.2.0](https://github.com/Gopalzz-work/pi-project-context/releases/tag/v0.2.0) shipped at `de891e3`. See the [previous handoff](https://github.com/Gopalzz-work/pi-project-context/blob/de891e3/docs/HANDOFF.md) and [acceptance map](acceptance-54.md).
+- `package.json` now declares the extension and `project-trim` as one Pi package. See [installation](../README.md#install).
+- `tests/integration/menu.test.ts` checks both commands from a different project after one local install.
+- Windows, plain Pi 1.10.0: Oxlint, both type checks and 173 integration tests passed. The extracted ZIP passed installation, skill expansion and removal in a disposable profile.
 
-### Done
+## In progress
 
-Renamed the GitHub repository to `Gopalzz-work/pi-project-context` and updated `README.md`.
-Published [v0.1.0](https://github.com/Gopalzz-work/pi-project-context/releases/tag/v0.1.0) at `bf16c70` with a ZIP and SHA256SUMS. Both uploaded digests matched.
+The v0.2.1 package includes the extension and skill. See the [release record](https://github.com/Gopalzz-work/pi-project-context/releases/tag/v0.2.1) for publication status and checksums.
 
-### In progress
+## Next
 
-None. The earlier `v0.1.0-alpha.2` draft remains unpublished.
+For future releases, keep the Git tag and package version in sync. Preserve `.pi/skills/project-trim/SKILL.md` in the archive.
 
-### Next
+## Gotchas
 
-Use `CHANGELOG.md` → Unreleased for the next changes. Do not publish the obsolete alpha draft.
+- Pi loads local packages in place. A separate manual copy can cause duplicate discovery.
+- The project is the trusted launch directory. See [migration and recovery](compatibility.md).
+- Use synthetic data and loopback providers only. Do not publish request bodies.
 
-### Gotchas
+## Unverified
 
-The local checkout and private preference directory retain the old name `pi-context`.
-Use plain Pi only. [ADR 0008](adr/0008-plain-pi.md) supersedes the launcher plans.
-For project saves see [ADR 0009](adr/0009-native-project-overrides.md).
-Use synthetic data and loopback providers only. Do not publish request bodies.
-
-### Verification
-
-Node.js 26.15.1, Pi 1.10.0. Oxlint passed 17 files, both TypeScript checks passed and 19 integration tests passed.
-[Tag CI](https://github.com/Gopalzz-work/pi-project-context/actions/runs/50819697522) and main CI passed on Windows and Ubuntu.
-[Interactive checks](verification.md#interactive-check-before-release) passed in Windows and Ubuntu WSL terminals. No keyboard or display issues observed.
-
-### Unverified
-
-No live provider traffic. Linux smoke checks used WSL with optional fd and ripgrep unavailable.
+Check the tag CI for Windows and Linux results. The local integration suite uses a local package, not a remote Git source.
