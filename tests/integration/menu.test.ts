@@ -385,6 +385,10 @@ test('Pi expands project-trim only on request and advice leaves project settings
     expect(baseline.includes('disableMcp')).toBe(false);
     expect(expanded.includes('# Project trim')).toBe(true);
     expect(expanded.includes('advice only')).toBe(true);
+    const selection = 'plugin:parcel-status tool:ls mcp:sample skill:charts';
+    const review = JSON.stringify({ projectTrim: 2, disable: selection.split(' ') });
+    expect(expanded.includes('/skill:project-trim review ' + selection)).toBe(true);
+    expect(expanded.includes(JSON.stringify(review).slice(1, -1))).toBe(true);
     // The server name is an example, not part of the proposal schema.
     const proposal = /\{\\"projectTrim\\":1,\\"disableMcp\\":\[\\"[\w.-]+\\"\]\}/;
     expect(proposal.test(expanded.replaceAll(/\s/g, ''))).toBe(true);

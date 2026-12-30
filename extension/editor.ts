@@ -33,7 +33,7 @@ const safeKey = (key: string) => !!key && key === inert(key) && !['__proto__', '
 const map = (value: unknown): Document => object(value) ? value : {};
 
 // Resolve declarations only. Never install packages or read their manifests for a preview.
-function packageId(entry: unknown, base: string) {
+export function packageId(entry: unknown, base: string) {
   const raw = object(entry) ? entry['source'] : entry;
   if (typeof raw !== 'string' || !raw.trim()) return undefined;
   const source = raw.trim();

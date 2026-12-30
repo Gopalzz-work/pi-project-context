@@ -12,10 +12,10 @@ See [migration and recovery](docs/compatibility.md).
 Install the tagged release from GitHub:
 
 ```sh
-pi install git:github.com/Gopalzz-work/pi-project-context@v0.2.1
+pi install git:github.com/Gopalzz-work/pi-project-context@v0.3.0
 ```
 
-Or use the [v0.2.1 ZIP](https://github.com/Gopalzz-work/pi-project-context/releases/download/v0.2.1/pi-project-context-0.2.1.zip) instead:
+Or use the [v0.3.0 ZIP](https://github.com/Gopalzz-work/pi-project-context/releases/download/v0.3.0/pi-project-context-0.3.0.zip) instead:
 
 1. Extract the `pi-project-context` folder to a permanent location. Keep `package.json`, `extension/` and `.pi/skills/project-trim/` together.
 2. From its parent folder, run the command below. Replace the folder name if necessary. Pi uses the files in place.
@@ -55,9 +55,21 @@ To undo a new override, select **Reset** on that server and confirm the preview.
 Use **/context resources** for native resource lists and **/context settings** for other settings.
 [Configuration and undo](docs/configuration.md) explains replacement, trust and restart limits.
 
-With the bundled skill, try `/skill:project-trim advice only`. To request a native preview for
-an exact, nonessential inherited server, use `/skill:project-trim review sample`.
-Only a native confirmation can save. The skill cannot approve the change.
+### Trim this project
+
+Ask for recommendations with `/skill:project-trim advice only` or give a goal such as
+`/skill:project-trim reduce startup time for documentation work`. Nothing changes yet.
+
+Since v0.3.0, you can review several resource types together. Earlier versions only support server review.
+Choose the suggestions you want. Replace the example names with exact names from `/context resources`:
+
+```text
+/skill:project-trim review plugin:parcel-status tool:ls mcp:sample skill:charts
+```
+
+**A plugin selector disables the whole extension file** that owns the named command or tool.
+Check the other commands and tools in the preview. Choose **Yes** to save only the displayed changes.
+Restart Pi in the same directory. Nothing is uninstalled. See [supported selections and undo](docs/configuration.md#project-trim).
 
 ## Choose a summary model
 

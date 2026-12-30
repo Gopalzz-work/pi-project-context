@@ -30,6 +30,38 @@ For inherited MCP servers, Disable adds only an enable flag. A complete definiti
 Do not copy private connection details. Direct, codemode, deferred and hidden exposure have different discovery behavior.
 Check live connections in `/mcp`. Another extension can replace native MCP. Old results may remain in conversation history.
 
+### Project trim
+
+The skill recommends changes without reading private settings. For a preview, enter
+`/skill:project-trim review` followed by 1–12 unique selectors separated by spaces.
+Use exact names with letters, digits, underscores or hyphens. Do not supply paths or flags.
+
+| Selector | Native change |
+| --- | --- |
+| `plugin:parcel-status` | Exclude the extension file that owns the command `/parcel-status`. A tool name also identifies its entire plugin. |
+| `tool:ls` | Append `-ls` to `defaultTools`. Only active, optional built-ins `ls`, `grep` and `find` qualify. |
+| `mcp:sample` | Add only `enabled: false` for an enabled inherited server without a project override. |
+| `skill:charts` | Exclude the file for the loaded `/skill:charts` command. |
+
+For compatibility, `/skill:project-trim review sample` still means the whole MCP server. Do not mix bare names and selectors.
+For one MCP tool, use **Edit → toolExposure** in the MCP editor. Check existing exposure rules first.
+Disabling the provider is not a substitute for hiding one tool.
+
+Pi resolves project files and package resources locally. An inherited package gets a project filter with
+`autoload: false`. Other resources in that package keep their selections. A top-level skill filter uses
+an absolute path so it cannot also match a file in another skill directory. Do not share private paths.
+If another skill has the same name, Pi can load that copy on restart.
+
+Standalone user files, temporary resources and CLI-only tools are advice only.
+Project package entries must already be objects. Converting a string can activate unrelated extensions in Pi 1.10.
+An unsupported, protected or ambiguous target stops the entire review. No partial selection is saved.
+
+Check the paths, list changes and lost capabilities. Only a native **Yes** saves the draft.
+After a restart, check `/context resources` and `/mcp`. For undo, open **Edit resources**.
+Remove only the added entries. If a list was absent, reset the key instead of leaving an empty list.
+Remove a new package filter object if it has no other changes. Reset new server overrides in the MCP editor.
+Review the reversal and restart again.
+
 ### Save and undo
 
 Reset removes the selected override. Review a new draft if another editor changes the file.
